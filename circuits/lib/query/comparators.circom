@@ -37,12 +37,23 @@ template InWithDynamicArraySize(maxValueArraySize){
 
         assert(maxValueArraySize <= 256);
 
+        // lt[i] compares the constant i against valueArraySize. The
+        // original used LessThan(9), sized for valueArraySize up to 512.
+        // All callers bound valueArraySize <= maxValueArraySize via
+        // ArraySizeValidator, so n = ceil(log2(maxValueArraySize)) bits
+        // suffice (2^n >= maxValueArraySize >= valueArraySize). This
+        // requires valueArraySize <= maxValueArraySize; larger values
+        // make the circuit unsatisfiable instead of returning 0s.
+        var n = 0;
+        while ((1 << n) < maxValueArraySize) n++;
+        if (n == 0) n = 1;
+
         component eq[maxValueArraySize];
         signal isEq[maxValueArraySize+1];
         signal lt[maxValueArraySize];
         isEq[0] <== 0;
         for (var i=0; i<maxValueArraySize; i++) {
-            lt[i] <== LessThan(9)([i, valueArraySize]);
+            lt[i] <== LessThan(n)([i, valueArraySize]);
             eq[i] = IsEqual();
             eq[i].in[0] <== in;
             eq[i].in[1] <== value[i];
