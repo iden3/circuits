@@ -1,0 +1,64 @@
+{
+  "@context": [
+    {
+      "@version": 1.1,
+      "@protected": true,
+      "id": "@id",
+      "type": "@type",
+      "AgentDelegationMandateCredential": {
+        "@id": "urn:uuid:a63a5e93-3125-4829-8496-f77bd4b90359",
+        "@context": {
+          "@version": 1.1,
+          "@protected": true,
+          "@propagate": true,
+          "id": "@id",
+          "type": "@type",
+          "aad": "https://schema.iden3.io/credentials/agent-delegation-mandate.md#",
+          "xsd": "http://www.w3.org/2001/XMLSchema#",
+          "authorizationProfileNonce": {
+            "@id": "aad:authorizationProfileNonce",
+            "@type": "xsd:nonNegativeInteger"
+          },
+          "subjectProfileNonce": {
+            "@id": "aad:subjectProfileNonce",
+            "@type": "xsd:nonNegativeInteger"
+          },
+          "delegatedCredential": {
+            "@id": "aad:delegatedCredential",
+            "@context": {
+              "credentialContext": {
+                "@id": "aad:credentialContext",
+                "@type": "xsd:string"
+              },
+              "credentialType": {
+                "@id": "aad:credentialType",
+                "@type": "xsd:string"
+              },
+              "claimHash": {
+                "@id": "aad:claimHash",
+                "@type": "xsd:nonNegativeInteger"
+              }
+            }
+          },
+          "scope": {
+            "@id": "aad:scope",
+            "@context": {
+              "field": {
+                "@id": "aad:field",
+                "@type": "xsd:string"
+              },
+              "operators": {
+                "@id": "aad:operators",
+                "@type": "xsd:string"
+              }
+            }
+          },
+          "queryHashes": {
+            "@id": "aad:queryHashes",
+            "@type": "xsd:nonNegativeInteger"
+          }
+        }
+      }
+    }
+  ]
+}

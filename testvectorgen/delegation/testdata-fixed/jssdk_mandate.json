@@ -1,0 +1,79 @@
+{
+  "issuer": "did:iden3:eth:main:215cZ4D9MApa4CLFSvwyxSvEFf8jknGsg3C5M9Bmfr",
+  "agent": "did:iden3:eth:main:213z8HH3f3tH39VHk3vyU1zAwmZURfNFp2ZJdbR8R3",
+  "credential": {
+    "id": "urn:25e3d9e6-4ee3-423d-b50c-045e03333629",
+    "@context": [
+      "https://www.w3.org/2018/credentials/v1",
+      "https://schema.iden3.io/core/jsonld/iden3proofs.jsonld",
+      "https://schema.iden3.io/schemas/json-ld/agent-delegation-mandate-v1.jsonld"
+    ],
+    "type": [
+      "VerifiableCredential",
+      "AgentDelegationMandateCredential"
+    ],
+    "expirationDate": "2026-12-10T00:00:00.000Z",
+    "issuanceDate": "2026-12-07T13:07:13.369Z",
+    "credentialSubject": {
+      "id": "did:iden3:eth:main:213z8HH3f3tH39VHk3vyU1zAwmZURfNFp2ZJdbR8R3",
+      "authorizationProfileNonce": "1152921504606846979",
+      "subjectProfileNonce": "0",
+      "delegatedCredential": {
+        "credentialContext": "https://raw.githubusercontent.com/iden3/claim-schema-vocab/main/schemas/json-ld/kyc-v4.jsonld",
+        "credentialType": "KYCAgeCredential",
+        "claimHash": "21888242871839275222246405745257275088548364400416034343698204186575808483272"
+      },
+      "scope": [
+        {
+          "field": "birthday",
+          "operators": [
+            "$eq",
+            "$lt"
+          ]
+        }
+      ],
+      "queryHashes": [
+        "300",
+        "111",
+        "20000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "type": "AgentDelegationMandateCredential"
+    },
+    "credentialStatus": {
+      "id": "did:iden3:eth:main:215cZ4D9MApa4CLFSvwyxSvEFf8jknGsg3C5M9Bmfr/credentialStatus?revocationNonce=1000&contractAddress=1:0x3d3763eC0a50CE1AdF83d0b5D99FBE0e3fEB43fb&state=1c0a11fc6bdb67d253998db148ce43870108c6fe3be67c4ef7fa24053f799c18",
+      "type": "Iden3OnchainSparseMerkleTreeProof2023",
+      "revocationNonce": 1000
+    },
+    "issuer": "did:iden3:eth:main:215cZ4D9MApa4CLFSvwyxSvEFf8jknGsg3C5M9Bmfr",
+    "credentialSchema": {
+      "id": "https://schema.iden3.io/schemas/json/AgentDelegationMandateCredential-v1.json",
+      "type": "JsonSchema2023"
+    },
+    "proof": [
+      {
+        "issuerData": {
+          "id": "did:iden3:eth:main:215cZ4D9MApa4CLFSvwyxSvEFf8jknGsg3C5M9Bmfr",
+          "state": {
+            "rootOfRoots": "0000000000000000000000000000000000000000000000000000000000000000",
+            "revocationTreeRoot": "0000000000000000000000000000000000000000000000000000000000000000",
+            "claimsTreeRoot": "2594e83181c446abac42db9af930b23ebbca865854237e7a404f1b1292fbfd05",
+            "value": "1c0a11fc6bdb67d253998db148ce43870108c6fe3be67c4ef7fa24053f799c18"
+          },
+          "mtp": {
+            "existence": true,
+            "siblings": []
+          },
+          "authCoreClaim": "cca3371a6cb1b715004407e325bd993c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b9597f1e1d6211ff06e9b9d13ac9fdeeaa6f796e8fcea6bd82277d27c67cfb29389fe4b748e7743a471e9ffbba29bb8efba38f44afd1d4b558a4708b026cb41c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "credentialStatus": {
+            "id": "did:iden3:eth:main:215cZ4D9MApa4CLFSvwyxSvEFf8jknGsg3C5M9Bmfr/credentialStatus?revocationNonce=0&contractAddress=1:0x3d3763eC0a50CE1AdF83d0b5D99FBE0e3fEB43fb&state=1c0a11fc6bdb67d253998db148ce43870108c6fe3be67c4ef7fa24053f799c18",
+            "type": "Iden3OnchainSparseMerkleTreeProof2023",
+            "revocationNonce": 0
+          }
+        },
+        "type": "BJJSignature2021",
+        "coreClaim": "b22aeac673c6f871c5e17fe5558747192a0000000000000000000000000000000121b78affdb778782d107d180dfc94958440814e3f53c58e02ec6a8269d0e0066f25172a1dddd04baaa91b177c38d416164dfcd2e4f2547c1e69e473a3971260000000000000000000000000000000000000000000000000000000000000000e80300000000000080eb196b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "signature": "6e295d5fab4f1de9c3932eaa5ca87e37f370d8892c1642f3dc9ab0717175771e9cf82482c210977af78566e9fd0195363fff59bfaaa3a220f394ab0b9d0c7b05"
+      }
+    ]
+  }
+}
