@@ -156,7 +156,7 @@ func BuildMandate(t testing.TB, p MandateParams) *Mandate {
 	if err != nil {
 		t.Fatalf("merklize mandate: %v", err)
 	}
-	claim, err := core.NewClaim(core.NewSchemaHashFromInt(Big(SchemaHash)),
+	claim, err := core.NewClaim(core.NewSchemaHashFromInt(Big(MandateSchemaHash)),
 		core.WithIndexID(p.AgentID),
 		core.WithIndexMerklizedRoot(mz.Root().BigInt()),
 		core.WithExpirationDate(time.Unix(p.ExpirationUnix, 0)),

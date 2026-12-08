@@ -27,14 +27,31 @@ include "../lib/utils/treeUtils.circom";
  optimizer and then constrains nothing.
 */
 template AgentDelegationV1(issuerLevels, mandateLevels) {
-    // Constants from the mandate's JSON-LD context (data-model.md, "Constants").
-    var SCHEMA_HASH = 33602097902295843275055609031730801330;
-    var PK_AUTH = 11881402245100737386995091917661692021434806196450671003140163626720088091276;
-    var PK_CLAIM = 16126840809656688198443334899292268370368287247001851172939593127643925027985;
-    var QH_PART_SUBJECT = 18532097674919014048008069202084032997989380657376613392499963846034459854090;
-    var QH_PART_TERM = 5298433589922457592158839615995708354033053434446114721279677364809294949113;
-    var PK_QH_SINGLE = 3495298613131650260864032911263148994529839395755438217502638817900647565116;
-    var AUTH_SCHEMA = 80551937543569765027552589160822318028;
+    // The mandate format, fixed in the circuit (data-model.md, "Constants").
+    // Derived from the AgentDelegationMandateCredential JSON-LD context and type
+    // id in iden3/claim-schema-vocab; testvectorgen/delegation recomputes each
+    // one (TestConstants) and checks this file holds the same (TestCircuitConstants).
+    // They are constants, not inputs as claimSchema and claimPathKey are in
+    // credentialAtomicQueryV3, because the circuit proves one credential type
+    // only: with inputs, a verifier that did not check them would accept any
+    // credential the user signed, or any field opened in place of another.
+
+    // C1: schema hash of the mandate's type id (calculateCoreSchemaHash).
+    var MANDATE_SCHEMA_HASH = 33602097902295843275055609031730801330;
+    // C9: path key of credentialSubject.authorizationProfileNonce.
+    var AUTHORIZATION_PROFILE_NONCE_PATH_KEY = 11881402245100737386995091917661692021434806196450671003140163626720088091276;
+    // C10: path key of credentialSubject.delegatedCredential.coreClaimHash.
+    var CORE_CLAIM_HASH_PATH_KEY = 16126840809656688198443334899292268370368287247001851172939593127643925027985;
+    // C11: the key of item i of credentialSubject.queryHashes is
+    // Poseidon(CREDENTIAL_SUBJECT_IRI_HASH, QUERY_HASHES_IRI_HASH, i), the two
+    // parts being HashBytes of the credentialSubject and queryHashes term IRIs.
+    var CREDENTIAL_SUBJECT_IRI_HASH = 18532097674919014048008069202084032997989380657376613392499963846034459854090;
+    var QUERY_HASHES_IRI_HASH = 5298433589922457592158839615995708354033053434446114721279677364809294949113;
+    // C11: a list of one item is merklized without the index, at
+    // Poseidon(CREDENTIAL_SUBJECT_IRI_HASH, QUERY_HASHES_IRI_HASH).
+    var SINGLE_QUERY_HASH_PATH_KEY = 3495298613131650260864032911263148994529839395755438217502638817900647565116;
+    // C4: schema hash of the BJJ auth claim, as in credentialAtomicQueryV3.
+    var AUTH_CLAIM_SCHEMA_HASH = 80551937543569765027552589160822318028;
 
     // Outputs, in public-signal order (FR-830).
     signal output agentID;
@@ -73,7 +90,7 @@ template AgentDelegationV1(issuerLevels, mandateLevels) {
     component header = getClaimHeader();
     header.claim <== mandateClaim;
 
-    ForceEqualIfEnabled()(one, [header.schema, SCHEMA_HASH]);
+    ForceEqualIfEnabled()(one, [header.schema, MANDATE_SCHEMA_HASH]);
 
     signal subjectLocation <== getSubjectLocation()(header.claimFlags);
     ForceEqualIfEnabled()(one, [subjectLocation, 2]); // 2: index slot i_1
@@ -105,7 +122,7 @@ template AgentDelegationV1(issuerLevels, mandateLevels) {
     component authHeader = getClaimHeader();
     authHeader.claim <== issuerAuthClaim;
     _ <== authHeader.claimFlags;
-    verifyCredentialSchema()(one, authHeader.schema, AUTH_SCHEMA);
+    verifyCredentialSchema()(one, authHeader.schema, AUTH_CLAIM_SCHEMA_HASH);
 
     component authKey = getPubKeyFromClaim();
     authKey.claim <== issuerAuthClaim;
@@ -160,7 +177,7 @@ template AgentDelegationV1(issuerLevels, mandateLevels) {
         oldKey <== 0,
         oldValue <== 0,
         isOld0 <== 0,
-        key <== PK_AUTH,
+        key <== AUTHORIZATION_PROFILE_NONCE_PATH_KEY,
         value <== authorizationProfileNonce,
         fnc <== 0 // inclusion
     );
@@ -178,7 +195,7 @@ template AgentDelegationV1(issuerLevels, mandateLevels) {
         oldKey <== 0,
         oldValue <== 0,
         isOld0 <== 0,
-        key <== PK_CLAIM,
+        key <== CORE_CLAIM_HASH_PATH_KEY,
         value <== delegatedClaimHash,
         fnc <== 0
     );
@@ -194,8 +211,8 @@ template AgentDelegationV1(issuerLevels, mandateLevels) {
     /////////////////////////////////////////////////////////////////
     queryHashSingle * (queryHashSingle - 1) === 0;
 
-    signal listKey <== Poseidon(3)([QH_PART_SUBJECT, QH_PART_TERM, queryHashIndex]);
-    signal queryHashKey <== Mux1()([listKey, PK_QH_SINGLE], queryHashSingle);
+    signal listKey <== Poseidon(3)([CREDENTIAL_SUBJECT_IRI_HASH, QUERY_HASHES_IRI_HASH, queryHashIndex]);
+    signal queryHashKey <== Mux1()([listKey, SINGLE_QUERY_HASH_PATH_KEY], queryHashSingle);
 
     SMTVerifier(mandateLevels)(
         enabled <== one,

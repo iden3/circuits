@@ -94,18 +94,18 @@ func TestConstants(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, MandateTypeID, typeID)
 	sh := utils.CreateSchemaHash([]byte(typeID))
-	require.Equal(t, SchemaHash, sh.BigInt().String(), "SCHEMA_HASH")
+	require.Equal(t, MandateSchemaHash, sh.BigInt().String(), "MANDATE_SCHEMA_HASH")
 
-	require.Equal(t, PKAuth, pathKey(t, CredentialSubjectIRI, AuthorizationProfileNonceIRI).String(), "PK_AUTH")
-	require.Equal(t, PKClaim, pathKey(t, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI).String(), "PK_CLAIM")
+	require.Equal(t, AuthorizationProfileNoncePathKey, pathKey(t, CredentialSubjectIRI, AuthorizationProfileNonceIRI).String(), "AUTHORIZATION_PROFILE_NONCE_PATH_KEY")
+	require.Equal(t, CoreClaimHashPathKey, pathKey(t, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI).String(), "CORE_CLAIM_HASH_PATH_KEY")
 
 	a, err := poseidon.HashBytes([]byte(CredentialSubjectIRI))
 	require.NoError(t, err)
 	b, err := poseidon.HashBytes([]byte(QueryHashesIRI))
 	require.NoError(t, err)
-	require.Equal(t, QHPartSubject, a.String(), "QH_PART_SUBJECT")
-	require.Equal(t, QHPartTerm, b.String(), "QH_PART_TERM")
-	require.Equal(t, PKQHSingle, pathKey(t, CredentialSubjectIRI, QueryHashesIRI).String(), "PK_QH_SINGLE")
+	require.Equal(t, CredentialSubjectIRIHash, a.String(), "CREDENTIAL_SUBJECT_IRI_HASH")
+	require.Equal(t, QueryHashesIRIHash, b.String(), "QUERY_HASHES_IRI_HASH")
+	require.Equal(t, SingleQueryHashPathKey, pathKey(t, CredentialSubjectIRI, QueryHashesIRI).String(), "SINGLE_QUERY_HASH_PATH_KEY")
 	for i := 0; i < 4; i++ {
 		require.Equal(t, QueryHashKey(i), pathKey(t, CredentialSubjectIRI, QueryHashesIRI, i))
 	}
@@ -113,8 +113,8 @@ func TestConstants(t *testing.T) {
 	// The context resolves the document paths to the same keys.
 	mz := merklizeDoc(t, sampleMandate("3735928559", "123", []string{"111", "222"}))
 	for docPath, want := range map[string]string{
-		"credentialSubject.authorizationProfileNonce":         PKAuth,
-		"credentialSubject.delegatedCredential.coreClaimHash": PKClaim,
+		"credentialSubject.authorizationProfileNonce":         AuthorizationProfileNoncePathKey,
+		"credentialSubject.delegatedCredential.coreClaimHash": CoreClaimHashPathKey,
 	} {
 		p, err := mz.ResolveDocPath(docPath)
 		require.NoError(t, err, docPath)
@@ -144,7 +144,7 @@ func TestNonNegativeIntegerRange(t *testing.T) {
 }
 
 // TestQueryHashKeys: FR-829 C11, FR-806 — each item of queryHashes sits at
-// PK_QH_SINGLE (one item) or Poseidon(QH_PART_SUBJECT, QH_PART_TERM, i), and
+// SINGLE_QUERY_HASH_PATH_KEY (one item) or Poseidon(CREDENTIAL_SUBJECT_IRI_HASH, QUERY_HASHES_IRI_HASH, i), and
 // nothing sits at the other keys. Positions follow the canonical order of the
 // values, not the JSON order.
 func TestQueryHashKeys(t *testing.T) {
@@ -226,9 +226,9 @@ func TestCircuitConstants(t *testing.T) {
 	src, err := os.ReadFile("../../circuits/delegation/agentDelegationV1.circom")
 	require.NoError(t, err)
 	for name, want := range map[string]string{
-		"SCHEMA_HASH": SchemaHash, "PK_AUTH": PKAuth, "PK_CLAIM": PKClaim,
-		"QH_PART_SUBJECT": QHPartSubject, "QH_PART_TERM": QHPartTerm,
-		"PK_QH_SINGLE": PKQHSingle, "AUTH_SCHEMA": AuthSchema,
+		"MANDATE_SCHEMA_HASH": MandateSchemaHash, "AUTHORIZATION_PROFILE_NONCE_PATH_KEY": AuthorizationProfileNoncePathKey, "CORE_CLAIM_HASH_PATH_KEY": CoreClaimHashPathKey,
+		"CREDENTIAL_SUBJECT_IRI_HASH": CredentialSubjectIRIHash, "QUERY_HASHES_IRI_HASH": QueryHashesIRIHash,
+		"SINGLE_QUERY_HASH_PATH_KEY": SingleQueryHashPathKey, "AUTH_CLAIM_SCHEMA_HASH": AuthClaimSchemaHash,
 	} {
 		re := regexp.MustCompile(`var\s+` + name + `\s*=\s*([0-9]+)\s*;`)
 		m := re.FindSubmatch(src)

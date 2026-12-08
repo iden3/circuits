@@ -257,14 +257,14 @@ func TestFailureVectorsC8toC12(t *testing.T) {
 	in.QueryHashSingle, in.QueryHashIndex = "0", "0"
 	saveExpected(t, "index_on_single", "FR-829 C11 index_on_single: position 0 for a list of one (no position)", in)
 
-	// Flag s with Mux1(K, PK_QH_SINGLE, s) = PK_AUTH: the nonce leaf opens as a
+	// Flag s with Mux1(K, SINGLE_QUERY_HASH_PATH_KEY, s) = AUTHORIZATION_PROFILE_NONCE_PATH_KEY: the nonce leaf opens as a
 	// query hash unless s is forced binary.
 	m, in = f.inputs3(t)
 	an = m.Open(t, CredentialSubjectIRI, AuthorizationProfileNonceIRI)
 	k := QueryHashKey(0)
 	q := constants.Q
-	num := new(big.Int).Mod(new(big.Int).Sub(Big(PKAuth), k), q)
-	den := new(big.Int).Mod(new(big.Int).Sub(Big(PKQHSingle), k), q)
+	num := new(big.Int).Mod(new(big.Int).Sub(Big(AuthorizationProfileNoncePathKey), k), q)
+	den := new(big.Int).Mod(new(big.Int).Sub(Big(SingleQueryHashPathKey), k), q)
 	s := new(big.Int).Mod(new(big.Int).Mul(num, new(big.Int).ModInverse(den, q)), q)
 	in.QueryHashSingle, in.QueryHashIndex = s.String(), "0"
 	in.QueryHash, in.QueryHashMtp = an.Value.String(), an.Siblings

@@ -22,7 +22,7 @@
 // with the development keys. linkID equal in the 14 linked pairs and different
 // in the 2 negative ones; userID and timestamp equal in all 16. Rerun with the
 // same outcome on 2026-12-08, after the mandate field claimHash was renamed
-// coreClaimHash (new PK_CLAIM, new development keys).
+// coreClaimHash (new CORE_CLAIM_HASH_PATH_KEY, new development keys).
 
 import {expect} from "chai";
 import {describe} from "mocha";

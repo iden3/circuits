@@ -16,7 +16,7 @@
 // mutants, every one killed, none failing to compile; T029 needed no new
 // vector. The valid vectors pass under every mutant that leaves outputs alone.
 // Rerun on 2026-12-08 after the mandate field claimHash was renamed
-// coreClaimHash (new PK_CLAIM): the same table.
+// coreClaimHash (new CORE_CLAIM_HASH_PATH_KEY): the same table.
 //
 // | Check | Mutant | Result |
 // |---|---|---|

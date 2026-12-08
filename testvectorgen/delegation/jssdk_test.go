@@ -28,7 +28,7 @@ func TestJSSDKMandate(t *testing.T) {
 
 	// C1: schema hash.
 	sh := m.Claim.GetSchemaHash()
-	require.Equal(t, SchemaHash, sh.BigInt().String())
+	require.Equal(t, MandateSchemaHash, sh.BigInt().String())
 
 	// C2, C8: subject in the index, the agent.
 	idPos, err := m.Claim.GetIDPosition()
@@ -45,7 +45,7 @@ func TestJSSDKMandate(t *testing.T) {
 
 	// C3–C7: the genesis auth key signed the claim hash.
 	authSchema := m.AuthClaim.GetSchemaHash()
-	require.Equal(t, AuthSchema, authSchema.BigInt().String())
+	require.Equal(t, AuthClaimSchemaHash, authSchema.BigInt().String())
 	hi, hv, err := m.AuthClaim.HiHv()
 	require.NoError(t, err)
 	require.True(t, merkletree.VerifyProof(m.ClaimsRoot, m.AuthClaimMTP, hi, hv), "auth claim in claims tree")
