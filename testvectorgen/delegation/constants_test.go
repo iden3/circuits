@@ -36,7 +36,7 @@ func sampleMandate(authNonce, claimHash string, hashes []string) string {
     "delegatedCredential": {
       "credentialContext": "` + KYCv4ContextURL + `",
       "credentialType": "KYCAgeCredential",
-      "claimHash": "` + claimHash + `"
+      "coreClaimHash": "` + claimHash + `"
     },
     "scope": [
       {"field": "birthday", "operators": ["$eq", "$in", "$nin", "$lt", "$gt"]},
@@ -97,7 +97,7 @@ func TestConstants(t *testing.T) {
 	require.Equal(t, SchemaHash, sh.BigInt().String(), "SCHEMA_HASH")
 
 	require.Equal(t, PKAuth, pathKey(t, CredentialSubjectIRI, AuthorizationProfileNonceIRI).String(), "PK_AUTH")
-	require.Equal(t, PKClaim, pathKey(t, CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI).String(), "PK_CLAIM")
+	require.Equal(t, PKClaim, pathKey(t, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI).String(), "PK_CLAIM")
 
 	a, err := poseidon.HashBytes([]byte(CredentialSubjectIRI))
 	require.NoError(t, err)
@@ -113,8 +113,8 @@ func TestConstants(t *testing.T) {
 	// The context resolves the document paths to the same keys.
 	mz := merklizeDoc(t, sampleMandate("3735928559", "123", []string{"111", "222"}))
 	for docPath, want := range map[string]string{
-		"credentialSubject.authorizationProfileNonce":     PKAuth,
-		"credentialSubject.delegatedCredential.claimHash": PKClaim,
+		"credentialSubject.authorizationProfileNonce":         PKAuth,
+		"credentialSubject.delegatedCredential.coreClaimHash": PKClaim,
 	} {
 		p, err := mz.ResolveDocPath(docPath)
 		require.NoError(t, err, docPath)
@@ -138,7 +138,7 @@ func TestNonNegativeIntegerRange(t *testing.T) {
 	ok, v, _ := openAt(t, mz, CredentialSubjectIRI, AuthorizationProfileNonceIRI)
 	require.True(t, ok)
 	require.Equal(t, big2, v.String())
-	ok, v, _ = openAt(t, mz, CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI)
+	ok, v, _ = openAt(t, mz, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI)
 	require.True(t, ok)
 	require.Equal(t, big1, v.String())
 }
@@ -210,7 +210,7 @@ func TestLeafDepth(t *testing.T) {
 			}
 		}
 		check(CredentialSubjectIRI, AuthorizationProfileNonceIRI)
-		check(CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI)
+		check(CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI)
 		if n == 1 {
 			check(CredentialSubjectIRI, QueryHashesIRI)
 		}

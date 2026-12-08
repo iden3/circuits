@@ -160,7 +160,7 @@ func PubKeyFromAuthClaim(c *core.Claim) *babyjub.PublicKey {
 func (m *IssuedMandate) Inputs(t testing.TB, h, linkNonce *big.Int, timestamp int64) Inputs {
 	t.Helper()
 	auth := openLeaf(t, m.Merklizer, CredentialSubjectIRI, AuthorizationProfileNonceIRI)
-	claimHash := openLeaf(t, m.Merklizer, CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI)
+	claimHash := openLeaf(t, m.Merklizer, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI)
 	list, _ := m.Credential["credentialSubject"].(map[string]any)["queryHashes"].([]any)
 	var qh Opening
 	single, index := "0", -1

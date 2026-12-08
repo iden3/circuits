@@ -15,6 +15,8 @@
 // Mutation checks (T028, 2026-12-07; node test/delegation/mutation.js): 23
 // mutants, every one killed, none failing to compile; T029 needed no new
 // vector. The valid vectors pass under every mutant that leaves outputs alone.
+// Rerun on 2026-12-08 after the mandate field claimHash was renamed
+// coreClaimHash (new PK_CLAIM): the same table.
 //
 // | Check | Mutant | Result |
 // |---|---|---|

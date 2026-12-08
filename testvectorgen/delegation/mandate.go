@@ -131,7 +131,7 @@ func MandateDocument(t testing.TB, p MandateParams) string {
 			"delegatedCredential": map[string]string{
 				"credentialContext": p.DelegatedContext,
 				"credentialType":    p.DelegatedType,
-				"claimHash":         p.DelegatedClaimHash.String(),
+				"coreClaimHash":     p.DelegatedClaimHash.String(),
 			},
 			"scope": []map[string]any{
 				{"field": "birthday", "operators": []string{"$eq", "$lt"}},
@@ -320,7 +320,7 @@ func (m *Mandate) OpenQueryHash(t testing.TB, h *big.Int) (single bool, index in
 func (m *Mandate) Inputs(t testing.TB, h, linkNonce *big.Int, timestamp int64) Inputs {
 	t.Helper()
 	auth := m.Open(t, CredentialSubjectIRI, AuthorizationProfileNonceIRI)
-	claimHash := m.Open(t, CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI)
+	claimHash := m.Open(t, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI)
 	single, index, qh := m.OpenQueryHash(t, h)
 	authMTP, _ := m.Signer.ClaimMTPRaw(t, m.Signer.AuthClaim)
 	singleStr := "0"

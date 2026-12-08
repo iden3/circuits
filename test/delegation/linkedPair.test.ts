@@ -20,7 +20,9 @@
 // from this repo with circom --O2 (the ceremony's build: 60,071 wires; the
 // default --O1 wasm gives 114,904 and does not fit the zkey), AgentDelegationV1
 // with the development keys. linkID equal in the 14 linked pairs and different
-// in the 2 negative ones; userID and timestamp equal in all 16.
+// in the 2 negative ones; userID and timestamp equal in all 16. Rerun with the
+// same outcome on 2026-12-08, after the mandate field claimHash was renamed
+// coreClaimHash (new PK_CLAIM, new development keys).
 
 import {expect} from "chai";
 import {describe} from "mocha";

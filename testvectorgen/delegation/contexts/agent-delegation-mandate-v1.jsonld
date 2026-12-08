@@ -34,8 +34,8 @@
                 "@id": "aad:credentialType",
                 "@type": "xsd:string"
               },
-              "claimHash": {
-                "@id": "aad:claimHash",
+              "coreClaimHash": {
+                "@id": "aad:coreClaimHash",
                 "@type": "xsd:nonNegativeInteger"
               }
             }

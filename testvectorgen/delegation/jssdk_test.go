@@ -67,7 +67,7 @@ func TestJSSDKMandate(t *testing.T) {
 	ok2, v, _ := openAt(t, m.Merklizer, CredentialSubjectIRI, AuthorizationProfileNonceIRI)
 	require.True(t, ok2)
 	require.Equal(t, "1152921504606846979", v.String())
-	ok2, v, _ = openAt(t, m.Merklizer, CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI)
+	ok2, v, _ = openAt(t, m.Merklizer, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI)
 	require.True(t, ok2)
 	require.Equal(t, "21888242871839275222246405745257275088548364400416034343698204186575808483272", v.String())
 	got := map[string]bool{}

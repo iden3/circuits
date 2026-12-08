@@ -216,7 +216,7 @@ func TestFailureVectorsC8toC12(t *testing.T) {
 
 	// C9: the authorization nonce opened at the wrong path, or tampered.
 	m, in := f.inputs3(t)
-	ch := m.Open(t, CredentialSubjectIRI, DelegatedCredentialIRI, ClaimHashIRI)
+	ch := m.Open(t, CredentialSubjectIRI, DelegatedCredentialIRI, CoreClaimHashIRI)
 	in.AuthorizationProfileNonce, in.AuthorizationProfileNonceMtp = ch.Value.String(), ch.Siblings
 	saveExpected(t, "auth_nonce_wrong_path", "FR-829 C9 auth_nonce_wrong_path: the claim hash leaf given as the nonce", in)
 
