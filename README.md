@@ -15,15 +15,24 @@ npm ci
 Then build the circuit and do the "trusted" setup:
 
 ```bash
-./compile-circuit.sh CIRCUIT_PATH PTAU_FILE_PATH
+./compile-circuit.sh CIRCUIT_PATH PTAU_FILE_PATH [PRIME]
 ```
+
+`PRIME` is optional. It is passed straight to `circom --prime` and defaults to `bn128`.
+The PTAU file must be for the same curve as `PRIME`; the script cannot check this, so a
+mismatch compiles and then fails during `groth16 setup`.
 
 Examples:
 
 ```bash
 ./compile-circuit.sh circuits/auth.circom build/powersOfTau28_hez_final_16.ptau
 ./compile-circuit.sh circuits/stateTransition.circom build/powersOfTau28_hez_final_16.ptau
+./compile-circuit.sh circuits/auth.circom build/pot16_bls12381_final.ptau bls12381
 ```
+
+**Note**: only `bn128` is supported end to end. The circuits and circomlib assume a
+254-bit scalar field in several places, so other primes compile and set up but fail
+during witness generation.
 
 ## Work with `s3_util.js` script
 
