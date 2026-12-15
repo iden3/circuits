@@ -45,3 +45,24 @@ jobs:
     - name: BN254 R1CS identity gate
       if: ${{ !cancelled() }}
       run: ./scripts/check-r1cs-identity.sh
+
+    - name: Poseidon constants regeneration check
+      if: ${{ !cancelled() }}
+      run: npx mocha --timeout 200000 -r ts-node/register test/utils/poseidonConstants.test.ts
+
+    - name: Poseidon Go oracle
+      if: ${{ !cancelled() }}
+      run: ./scripts/check-poseidon-oracle.sh
+
+    # The vendored copies in circuits/lib/utils reuse circomlib's template names, so
+    # including circomlib's own copy compiles but uses BN254 / Baby Jubjub constants
+    # on BLS12-381. Anchored to real include statements (a provenance comment does
+    # not trip it) and to the exact file, so circomlib's poseidon_constants.circom,
+    # which poseidon.circom still includes on purpose for BN254, is not matched.
+    - name: No circuit includes circomlib's own vendored files
+      if: ${{ !cancelled() }}
+      run: |
+        if grep -rnE '^[[:space:]]*include[[:space:]]+"[^"]*circomlib/circuits/(babyjub|eddsaposeidon|montgomery|escalarmul[a-z0-9]*|poseidon|smthash_poseidon)\.circom"' circuits/; then
+          echo "circuits/ must not include circomlib's own copy of a vendored file" >&2
+          exit 1
+        fi

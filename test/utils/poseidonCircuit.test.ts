@@ -14,9 +14,15 @@ const P_BLS12381 = 5243587517512619047944774050818596583769055250052763782260365
 const circuitPath = path.join(__dirname, "..", "circuits", "poseidon_dispatch.circom");
 const circuitPath6 = path.join(__dirname, "..", "circuits", "poseidon_dispatch6.circom");
 const circuitsDir = path.join(__dirname, "..", "..", "circuits");
-const circomlibPoseidon = path.join(
-    __dirname, "..", "..", "node_modules", "circomlib", "circuits", "poseidon.circom",
-);
+const circomlibDir = path.join(__dirname, "..", "..", "node_modules", "circomlib", "circuits");
+const circomlibPoseidon = path.join(circomlibDir, "poseidon.circom");
+// circuits/lib/utils vendors these under circomlib's own template names. A circuit
+// that includes circomlib's copy instead compiles fine and silently uses BN254 /
+// Baby Jubjub constants on BLS12-381.
+const VENDORED_CLUSTER = [
+    "poseidon.circom", "babyjub.circom", "montgomery.circom", "escalarmulany.circom",
+    "escalarmulfix.circom", "eddsaposeidon.circom", "smthash_poseidon.circom",
+].map((f) => path.join(circomlibDir, f));
 
 function listCircom(dir: string): string[] {
     const out: string[] = [];
@@ -120,6 +126,19 @@ describe("Poseidon circuit", function () {
         const offenders = listCircom(circuitsDir)
             .filter((f) => circomlibClosure(f).has(circomlibPoseidon))
             .map((f) => path.relative(circuitsDir, f));
+        expect(offenders).to.deep.equal([]);
+    });
+
+    // Scoped to circuits/ on purpose: test/circuits/eddsaposeidon.circom includes
+    // circomlib's eddsaposeidon to check the vendored one against upstream on BN254.
+    it("no repo circuit transitively reaches any circomlib file the repo vendors", () => {
+        const offenders: string[] = [];
+        for (const f of listCircom(circuitsDir)) {
+            const reached = circomlibClosure(f);
+            for (const v of VENDORED_CLUSTER) {
+                if (reached.has(v)) offenders.push(`${path.relative(circuitsDir, f)} reaches circomlib ${path.basename(v)}`);
+            }
+        }
         expect(offenders).to.deep.equal([]);
     });
 });
