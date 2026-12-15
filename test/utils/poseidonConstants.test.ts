@@ -8,6 +8,22 @@ function flattenToBigInts(x: any): bigint[] {
   return [BigInt(x)];
 }
 
+function expectNesting(j: any) {
+  for (const k of ["C", "S", "M", "P"]) expect(j[k].length).to.equal(16);
+  for (let t = 2; t <= 17; t++) {
+    const i = t - 2;
+    expect(j.C[i].every((v: any) => typeof v === "string")).to.equal(true);
+    expect(j.S[i].every((v: any) => typeof v === "string")).to.equal(true);
+    for (const k of ["M", "P"]) {
+      expect(j[k][i].length).to.equal(t);
+      for (const row of j[k][i]) {
+        expect(row.length).to.equal(t);
+        expect(row.every((v: any) => typeof v === "string")).to.equal(true);
+      }
+    }
+  }
+}
+
 describe("Poseidon constants generator", () => {
   it("regenerated BN254 constants match circomlib exactly", () => {
     const got = generate("scripts/vendor/poseidon-constants/bn254.go");
@@ -22,7 +38,16 @@ describe("Poseidon constants generator", () => {
         "utf8",
       ),
     );
+    expectNesting(got);
     for (const k of ["C", "S", "M", "P"]) {
+      expect(got[k].length).to.equal(want[k].length);
+      got[k].forEach((e: any, i: number) => {
+        expect(e.length).to.equal(want[k][i].length);
+        if (k === "M" || k === "P")
+          e.forEach((r: any, x: number) =>
+            expect(r.length).to.equal(want[k][i][x].length),
+          );
+      });
       const a = flattenToBigInts(want[k]);
       const b = flattenToBigInts(got[k]);
       expect(b.length).to.equal(a.length);
@@ -42,6 +67,7 @@ describe("Poseidon constants generator", () => {
     expect(BigInt(j.F)).to.equal(
       52435875175126190479447740508185965837690552500527637822603658699938581184513n,
     );
+    expectNesting(j);
     const N_ROUNDS_P = [
       56, 57, 56, 60, 60, 63, 64, 63, 60, 66, 60, 65, 70, 60, 64, 68,
     ];
