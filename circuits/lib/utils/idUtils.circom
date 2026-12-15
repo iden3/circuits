@@ -4,6 +4,7 @@ include "../../../node_modules/circomlib/circuits/bitify.circom";
 include "../../../node_modules/circomlib/circuits/poseidon.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";
 include "./safeOne.circom";
+include "./bitify.circom";
 
 template ProfileID(){
     signal input in;
@@ -103,10 +104,10 @@ template TakeNBits(n) {
     signal input in;
     signal output out;
 
-    assert(n <= 254);
+    assert(n <= fieldBits());
 
-    // We take only n least significant bits from 254 bit number.
-    component bits = Num2Bits_strict();
+    // We take only n least significant bits from a fieldBits()-bit number.
+    component bits = Num2BitsStrict();
     bits.in <== in;
 
     component outBits = Bits2Num(n);
@@ -116,7 +117,7 @@ template TakeNBits(n) {
     out <== outBits.out;
 
     // explicitly state that these signals are not used and it's ok
-    for (var i=n; i<254; i++) {
+    for (var i=n; i<fieldBits(); i++) {
         _ <== bits.out[i];
     }
 }
@@ -194,15 +195,25 @@ template cutState() {
 	signal input in;
 	signal output out;
 
-	signal stateBits[254] <== Num2Bits_strict()(in);
+	signal stateBits[fieldBits()] <== Num2BitsStrict()(in);
 
 	component cut = Bits2Num(216);
-	// two most significant bits of 256-bit number are always 0, because we have 254-bit prime field
+	// The output is state bits 40..253 in a 216-bit window; its two top bits are
+	// always 0 (bits 254 and 255 of the state are not part of the window).
 	for (var i=0; i<216-2; i++) {
 		cut.in[i] <== stateBits[i+16+16+8];
 	}
 	cut.in[214] <== 0;
 	cut.in[215] <== 0;
+
+	// Phase-1 restriction: the genesis part of an identifier is derived from state
+	// bits 40..253 only, as on a 254-bit field. A field wider than 254 bits has
+	// state bits at index >= 254; they must be zero, otherwise they would be
+	// silently dropped from the derivation. Phase 3 decides the identifier layout
+	// for a 255-bit field. Empty loop (no constraints) when fieldBits() == 254.
+	for (var i=254; i<fieldBits(); i++) {
+		stateBits[i] === 0;
+	}
 	out <== cut.out;
 }
 

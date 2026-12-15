@@ -13,9 +13,9 @@ export {};
 describe("comparator test", function () {
     this.timeout(200000);
 
-    it("LessThan254", async () => {
+    it("LessThanField (bn128 vectors)", async () => {
         const circuit = await tester(
-                    path.join(__dirname, "circuits", "comparators.circom")
+                    path.join(__dirname, "circuits", "comparators_field.circom")
         );
 
         var witness = await circuit.calculateWitness({
@@ -119,9 +119,9 @@ describe("comparator test", function () {
         await circuit.assertOut(witness, {out: "0"});
     });
 
-    it("GreaterThan254", async () => {
+    it("GreaterThanField (bn128 vectors)", async () => {
         const circuit = await tester(
-                    path.join(__dirname, "circuits", "comparators_greater_than.circom")
+                    path.join(__dirname, "circuits", "comparators_greater_field.circom")
         );
 
         var witness = await circuit.calculateWitness({
@@ -318,7 +318,7 @@ describe.skip("C: Less than", function ()  {
     }
 });
 
-// Input pairs of the existing LessThan254 test, kept verbatim so the bn128
+// Input pairs of the original LessThan254 test (since retired in favour of LessThanField), kept verbatim so the bn128
 // equivalence check covers exactly today's vectors.
 const existingPairs: [string, string][] = [
     ["21888242871839275222246405745257275088548364400416034343698204186575808495616", "2"],
@@ -344,7 +344,7 @@ const P_BLS = 524358751751261904794477405081859658376905525005276378226036586999
 describe("LessThanField / GreaterThanField", function () {
     this.timeout(200000);
 
-    let ltBn: any, gtBn: any, ltBls: any, gtBls: any, legacyLt: any, legacyGt: any;
+    let ltBn: any, gtBn: any, ltBls: any, gtBls: any;
 
     before(async () => {
         const dir = path.join(__dirname, "circuits");
@@ -352,8 +352,6 @@ describe("LessThanField / GreaterThanField", function () {
         gtBn = await tester(path.join(dir, "comparators_greater_field.circom"), { prime: "bn128" });
         ltBls = await tester(path.join(dir, "comparators_field.circom"), { prime: "bls12381" });
         gtBls = await tester(path.join(dir, "comparators_greater_field.circom"), { prime: "bls12381" });
-        legacyLt = await tester(path.join(dir, "comparators.circom"), { prime: "bn128" });
-        legacyGt = await tester(path.join(dir, "comparators_greater_than.circom"), { prime: "bn128" });
     });
 
     async function run(c: any, a: bigint | string, b: bigint | string, expected: number) {
@@ -362,12 +360,10 @@ describe("LessThanField / GreaterThanField", function () {
         await c.assertOut(w, { out: expected.toString() });
     }
 
-    it("LessThanField matches LessThan254 across the existing vectors on bn128", async () => {
+    it("LessThanField matches the expected < across the existing vectors on bn128", async () => {
         for (const [a, b] of existingPairs) {
-            const wl = await legacyLt.calculateWitness({ in: [a, b] });
             const wf = await ltBn.calculateWitness({ in: [a, b] });
             const expected = BigInt(a) < BigInt(b) ? 1 : 0;
-            await legacyLt.assertOut(wl, { out: expected.toString() });
             await ltBn.checkConstraints(wf);
             await ltBn.assertOut(wf, { out: expected.toString() });
         }
@@ -390,13 +386,6 @@ describe("LessThanField / GreaterThanField", function () {
         await run(gtBls, 5n, 5n, 0);
         await run(gtBls, P_BLS - 1n, P_BLS - 1n, 0);
         await run(gtBls, 1n << 254n, 1n << 254n, 0);
-    });
-
-    it("GreaterThan254 alias still matches on bn128 (existing vectors)", async () => {
-        for (const [a, b] of existingPairs) {
-            const w = await legacyGt.calculateWitness({ in: [a, b] });
-            await legacyGt.assertOut(w, { out: (BigInt(a) > BigInt(b) ? 1 : 0).toString() });
-        }
     });
 
     it("LessThanField(2^254 - 1, 2^254) is 1 on bls12381", async () => {
