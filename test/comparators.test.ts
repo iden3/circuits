@@ -344,11 +344,12 @@ const P_BLS = 524358751751261904794477405081859658376905525005276378226036586999
 describe("LessThanField / GreaterThanField", function () {
     this.timeout(200000);
 
-    let ltBn: any, ltBls: any, gtBls: any, legacyLt: any, legacyGt: any;
+    let ltBn: any, gtBn: any, ltBls: any, gtBls: any, legacyLt: any, legacyGt: any;
 
     before(async () => {
         const dir = path.join(__dirname, "circuits");
         ltBn = await tester(path.join(dir, "comparators_field.circom"), { prime: "bn128" });
+        gtBn = await tester(path.join(dir, "comparators_greater_field.circom"), { prime: "bn128" });
         ltBls = await tester(path.join(dir, "comparators_field.circom"), { prime: "bls12381" });
         gtBls = await tester(path.join(dir, "comparators_greater_field.circom"), { prime: "bls12381" });
         legacyLt = await tester(path.join(dir, "comparators.circom"), { prime: "bn128" });
@@ -370,6 +371,25 @@ describe("LessThanField / GreaterThanField", function () {
             await ltBn.checkConstraints(wf);
             await ltBn.assertOut(wf, { out: expected.toString() });
         }
+    });
+
+    it("GreaterThanField matches the expected > across the existing vectors on bn128", async () => {
+        for (const [a, b] of existingPairs) {
+            const w = await gtBn.calculateWitness({ in: [a, b] });
+            await gtBn.checkConstraints(w);
+            await gtBn.assertOut(w, { out: (BigInt(a) > BigInt(b) ? 1 : 0).toString() });
+        }
+    });
+
+    it("GreaterThanField is strict: equal inputs give 0 on bn128", async () => {
+        await run(gtBn, 5n, 5n, 0);
+        await run(gtBn, 21888242871839275222246405745257275088548364400416034343698204186575808495616n, 21888242871839275222246405745257275088548364400416034343698204186575808495616n, 0);
+    });
+
+    it("GreaterThanField is strict: (5, 5) and (p-1, p-1) give 0 on bls12381", async () => {
+        await run(gtBls, 5n, 5n, 0);
+        await run(gtBls, P_BLS - 1n, P_BLS - 1n, 0);
+        await run(gtBls, 1n << 254n, 1n << 254n, 0);
     });
 
     it("GreaterThan254 alias still matches on bn128 (existing vectors)", async () => {
