@@ -207,7 +207,7 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 
 Extend `scripts/gen-poseidon-constants.js` to emit the circom file from the JSON, so JSON stays the single source.
 
-Keeping circomlib's template names is only safe because circomlib's own `poseidon.circom` becomes unreachable from every compilation unit. Within circomlib it is included only by `eddsaposeidon.circom`, `smt/smthash_poseidon.circom`, `smt/smtprocessor.circom` and `smt/smtverifier.circom`; `smtverifier` is already vendored, `eddsaposeidon` is vendored in Task 7, and the other two are vendored here. If any include is left pointing at circomlib, the build either fails with `error[T2008]: Duplicated callable symbol` or — worse — hashes with BN254 constants. Before committing, `grep -rn 'circomlib/circuits/poseidon.circom' circuits/` must return nothing.
+Keeping circomlib's template names is only safe because circomlib's own `poseidon.circom` becomes unreachable from every compilation unit. Within circomlib it is included only by `eddsaposeidon.circom`, `smt/smthash_poseidon.circom`, `smt/smtprocessor.circom` and `smt/smtverifier.circom`; `smtverifier` is already vendored, `eddsaposeidon.circom` had to be vendored here too (ruling R8): `claimUtils.circom` and `treeUtils.circom` reach it, so deferring it left circomlib's Poseidon reachable and the build failed `T2008`. Task 7 makes it field-generic. If any include is left pointing at circomlib, the build either fails with `error[T2008]: Duplicated callable symbol` or — worse — hashes with BN254 constants. Before committing, `grep -rn 'circomlib/circuits/poseidon.circom' circuits/` must return nothing. The living gate is now `test/utils/poseidonCircuit.test.ts`, which walks includes transitively.
 
 Check whether `stateTransition.circom:9`'s `smtprocessor.circom` include is actually used; if no `SMTProcessor` component is instantiated, delete the include instead of vendoring the file, and say so in the commit.
 
@@ -486,7 +486,8 @@ Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 ## Task 7: Circuit EdDSA
 
 **Files:**
-- Create: `circuits/lib/utils/babyjub.circom`, `montgomery.circom`, `escalarmulany.circom`, `escalarmulfix.circom`, `eddsaposeidon.circom`
+- Create: `circuits/lib/utils/babyjub.circom`, `montgomery.circom`, `escalarmulany.circom`, `escalarmulfix.circom`
+- Modify: `circuits/lib/utils/eddsaposeidon.circom` — **already vendored in Task 3** (ruling R8: the include closure could not be closed without it). Its body is byte-verbatim circomlib with only includes rewritten, and its EdDSA constants are still BN254-only. Make it field-generic; do **not** create it.
 - Modify: `circuits/lib/utils/babyjubjub.circom:13-14` (repo-owned `a`/`d` in `ForceBabyCheckIfEnabled`); `circuits/lib/utils/claimUtils.circom:5`; `circuits/lib/utils/treeUtils.circom:5`; `circuits/lib/stateTransition.circom:4`
 - Create: `test/circuits/eddsa_dispatch.circom`
 - Test: `test/utils/eddsaCircuit.test.ts`
