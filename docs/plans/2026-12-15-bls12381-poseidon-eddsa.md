@@ -18,7 +18,7 @@
 - Do not invent new identity structures (`CLAUDE.md`). No task changes claim encoding, identifiers or schema hashes.
 - Keep modules serving one feature in one folder (`CLAUDE.md`): circom goes under `circuits/lib/utils/` (SMT under `circuits/lib/smt/`), host JS under `test/host/`, generators under `scripts/`.
 - Every vendored file keeps its original GPL header and gains a provenance header naming its circomlib origin and version, matching `circuits/lib/smt/smtverifier.circom`.
-- Every `fieldBits()` dispatch site must `assert(fieldBits() == 254 || fieldBits() == 255);` so an unsupported curve fails at compile time rather than silently selecting BN254 constants.
+- Every `fieldBits()` dispatch site must `assert(fieldIsSupported());` so an unsupported curve fails at compile time rather than silently selecting BN254 constants. Do not guard on `fieldBits()`: bit width does not identify a field (vesta and pallas are 255-bit, grumpkin is 254-bit), so a width check silently selects the wrong curve's constants; `fieldIsSupported()` compares the modulus itself.
 - The BN254 arm of every dispatch must produce exactly what circomlib produces today — including literal widths (`254`, `253`) where circomlib uses them.
 - `npm test` is already red for a pre-existing reason (`test/linked/linked.test.ts:4`, `require is not defined in ES module scope`): 331 passing / 1 failing, identical at the merge base. The criterion is **no new failures**, not a green suite.
 - Scope is unit-level. `./generate.sh` is **not** an acceptance criterion and must not be used as one.
@@ -253,7 +253,7 @@ Expected: FAIL — `circuits/lib/utils/poseidon.circom` not found.
 Inside `PoseidonEx`, where circomlib declares `var C[...] = POSEIDON_C(t);` and the same for `S`, `M`, `P`, declare the array and assign in a branch. The dispatch must sit inside the template: a function-local array sized from a parameter is rejected with `Non constant expression`.
 
 ```circom
-assert(fieldBits() == 254 || fieldBits() == 255);
+assert(fieldIsSupported()); // not a fieldBits() check: width does not identify a field (vesta/pallas are 255-bit, grumpkin 254-bit)
 var C[t*nRoundsF + nRoundsP];
 if (fieldBits() == 254) { C = POSEIDON_C(t); } else { C = POSEIDON_C_BLS12381(t); }
 ```

@@ -20,6 +20,13 @@ The BLS12-381 Poseidon constants (`test/host/constants/poseidon_bls12381.json` a
 `./scripts/check-poseidon-oracle.sh` independently checks the result against `mdehoog/poseidon`
 computing from its own embedded constants (needs Go).
 
+# Vendored circomlib circuits
+
+`circuits/lib/utils/{babyjub,montgomery,escalarmulany,escalarmulfix,eddsaposeidon,poseidon}.circom`
+and `circuits/lib/smt/*` are vendored from circomlib under upstream's own template names, with
+curve-bound constants dispatched at compile time. When bumping circomlib, re-vendor them and re-run
+`./scripts/check-r1cs-identity.sh`; no file under `circuits/` may include circomlib's copy (CI enforces it).
+
 `./generate.sh` is still expected to fail on the identifier layout until phase 3.
 
 # Building and trusted setup

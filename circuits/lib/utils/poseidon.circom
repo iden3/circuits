@@ -15,8 +15,9 @@
     more; if one did, circom would reject it with error[T2008] (or, worse for a
     freshly vendored include, silently hash with BN254 constants).
     Gate: no file under circuits/ may include circomlib's own Poseidon; the grep
-    that enforces it is in docs/plans/2026-12-15-bls12381-poseidon-eddsa.md. The
-    header above is worded to keep that grep's pattern out of this file.
+    that enforces it is a CI step in .github/workflows/main.yml and is mirrored
+    by a mocha test in test/utils/poseidonCircuit.test.ts. The header above is
+    worded to keep that grep's pattern out of this file.
 
     DO NOT hand-edit the permutation.
     Drift detector: scripts/check-r1cs-identity.sh asserts the BN254 R1CS of

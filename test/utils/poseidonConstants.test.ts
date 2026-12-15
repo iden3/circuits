@@ -26,7 +26,7 @@ function expectNesting(j: any) {
 
 describe("Poseidon constants generator", () => {
   it("regenerated BN254 constants match circomlib exactly", () => {
-    const got = generate("scripts/vendor/poseidon-constants/bn254.go");
+    const got = generate(path.join(__dirname, "..", "..", "scripts", "vendor", "poseidon-constants", "bn254.go"));
     const want = JSON.parse(
       fs.readFileSync(
         path.join(
@@ -60,6 +60,13 @@ describe("Poseidon constants generator", () => {
         0,
       ),
     ).to.equal(24060);
+  });
+
+  it("regenerating from the vendored BLS12-381 Go source reproduces the committed JSON", () => {
+    const got = generate(
+      path.join(__dirname, "..", "..", "scripts", "vendor", "poseidon-constants", "bls12_381.go"),
+    );
+    expect(got).to.deep.equal(require("../host/constants/poseidon_bls12381.json"));
   });
 
   it("BLS12-381 constants have the expected shape", () => {

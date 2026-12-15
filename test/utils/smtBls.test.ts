@@ -6,7 +6,7 @@ import { terminateCurves } from "../host/curves";
 
 export {};
 
-const circuitPath = path.join(__dirname, "..", "circuits", "smtverifier_bls.circom");
+const circuitPath = path.join(__dirname, "..", "circuits", "smtverifier_vendored.circom");
 const N_LEVELS = 10;
 
 function inclusionInput(smt: any, res: any, key: bigint, value: bigint) {

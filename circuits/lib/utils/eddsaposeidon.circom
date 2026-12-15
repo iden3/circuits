@@ -28,11 +28,12 @@
     The GPL-3.0-or-later header below is retained from upstream.
 
     DO NOT hand-edit the verifier body.
-    Drift detectors: scripts/check-r1cs-identity.sh asserts the BN254 R1CS of
-    every top-level circuit is unchanged, and test/eddsaposeidon.test.ts still
-    exercises circomlib's own template on bn128 through
-    test/circuits/eddsaposeidon.circom, which is deliberately left pointing at
-    node_modules.
+    Drift detectors (BN254): scripts/check-r1cs-identity.sh asserts the BN254
+    R1CS of every top-level circuit is unchanged, and the bn128 arm of
+    test/utils/eddsaCircuit.test.ts checks this template against the host
+    signer. test/eddsaposeidon.test.ts exercises circomlib's own template
+    through test/circuits/eddsaposeidon.circom (deliberately left pointing at
+    node_modules); it does not test this file.
 */
 
 /*

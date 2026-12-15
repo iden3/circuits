@@ -6,6 +6,9 @@
         getCurveFromName("bn128") and the poseidon_constants_opt.js import are
         now selected by curve name (BN254 constants from circomlibjs, BLS12-381
         constants from ./constants/poseidon_bls12381.json).
+      - buildPoseidonFor() checks that the constants table's F, where the table
+        records one (BLS12-381 only), equals the curve's scalar field modulus and
+        throws otherwise (added in the builder, not in the permutation).
     Upstream (circomlibjs) is licensed GPL-3.0; this derived file keeps that license.
     The upstream file carries no header of its own; its leading comments are retained below.
 
@@ -56,6 +59,15 @@ const CONSTANTS_FILES = {
 async function buildPoseidonFor(curveName) {
     const curve = await getCurve(curveName);
     const poseidonConstants = JSON.parse(fs.readFileSync(CONSTANTS_FILES[curveName], "utf8"));
+
+    // unsringifyConstants reduces whatever it is given, so a table paired with the
+    // wrong curve would yield plausible digests; refuse it here instead. Only the
+    // generated BLS12-381 table records its field (F); circomlibjs's BN254 table
+    // is C/M/P/S only, so it cannot be checked here (the keystone test in
+    // test/utils/poseidonConstants.test.ts pins it to circomlib instead).
+    if (poseidonConstants.F !== undefined && BigInt(poseidonConstants.F) !== BigInt(curve.Fr.p)) {
+        throw new Error(`Poseidon constants for "${curveName}" were generated for field ${BigInt(poseidonConstants.F)}, but the curve's scalar field is ${BigInt(curve.Fr.p)}`);
+    }
 
     const F = curve.Fr;
 

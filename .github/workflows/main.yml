@@ -46,6 +46,13 @@ jobs:
       if: ${{ !cancelled() }}
       run: ./scripts/check-r1cs-identity.sh
 
+    # The BLS12-381 host, EdDSA, SMT and Jubjub tests all live in test/utils. They
+    # otherwise run only inside `npm run test`, which is red on a pre-existing ES
+    # module failure, so a regression there would not change CI's colour.
+    - name: BLS12-381 unit tests
+      if: ${{ !cancelled() }}
+      run: npx mocha --timeout 200000 -r ts-node/register 'test/utils/*.test.ts'
+
     - name: Poseidon constants regeneration check
       if: ${{ !cancelled() }}
       run: npx mocha --timeout 200000 -r ts-node/register test/utils/poseidonConstants.test.ts
@@ -68,5 +75,19 @@ jobs:
       run: |
         if grep -rnE '^[[:space:]]*include[[:space:]]+"[^"]*circomlib/circuits/(smt/)?(babyjub|eddsaposeidon|montgomery|escalarmul[a-z0-9]*|poseidon|smthash_poseidon|smtverifier)\.circom"' circuits/; then
           echo "circuits/ must not include circomlib's own copy of a vendored file" >&2
+          exit 1
+        fi
+
+    # circomlib's Num2Bits_strict, AliasCheck and CompConstant are hardcoded to 254
+    # bits and are still reachable from node_modules. On BLS12-381 CompConstant
+    # used as a range check compares against (p-1) mod 2^254 and is silently
+    # unsound. Use the field-generic Num2BitsStrict, AliasCheckField and CompConstantField forms in
+    # circuits/lib/utils/bitify.circom. The one intentional CompConstant, in
+    # eddsaposeidon.circom (its bound is dispatched per field), is exempt.
+    - name: No direct use of circomlib's 254-bit-hardcoded helpers
+      if: ${{ !cancelled() }}
+      run: |
+        if grep -rnE '(^|[=;{(,])[[:space:]]*(Num2Bits_strict|AliasCheck|CompConstant)[[:space:]]*\(' circuits/ | grep -v '^circuits/lib/utils/eddsaposeidon\.circom:'; then
+          echo "circuits/ must not instantiate Num2Bits_strict, AliasCheck or CompConstant (254-bit only)" >&2
           exit 1
         fi

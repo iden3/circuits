@@ -280,9 +280,11 @@ if (fieldBits() == 254) { /* BN254 */ } else { /* BLS12-381 */ }
 
 Because `fieldBits()` is constant-folded, the BN254 arm is bit-for-bit what
 circomlib produces today, which is what keeps the R1CS gate green. Every
-dispatch site must `assert` that `fieldBits()` is one of the two supported
-widths, so a third curve fails loudly at compile time rather than silently
-selecting BN254 constants.
+dispatch site must `assert(fieldIsSupported());`, so a third curve fails loudly
+at compile time rather than silently selecting BN254 constants. The guard
+compares the modulus, not the bit width: width does not identify a field
+(vesta and pallas are 255-bit, grumpkin is 254-bit), so a width check silently
+selects the wrong curve's constants.
 
 ### Scalar widths in EdDSA
 
@@ -378,7 +380,7 @@ Neither blocks the circuit work.
 
 | Risk | Mitigation |
 |---|---|
-| Wrong constants selected silently | Dispatch is in-source; `assert` on `fieldBits()`; cross-implementation digest tests |
+| Wrong constants selected silently | Dispatch is in-source; `assert(fieldIsSupported())`; cross-implementation digest tests |
 | Circuit and host drift | Both artifacts generated from one tool, one source; Go loads the generated JSON |
 | A circomlib original stays reachable and hashes with BN254 constants | Vendor the full closure; the closure is enumerated and closable |
 | Generator pipeline subtly unfaithful | BN254 regeneration must reproduce circomlib's 24,060 values, in CI |
