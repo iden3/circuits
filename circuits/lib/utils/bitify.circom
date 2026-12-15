@@ -17,19 +17,28 @@ function fieldBits() {
     return n;
 }
 
-// Field-generic Num2Bits_strict: decomposes in into fieldBits() bits.
-// TODO(Task 3): the alias check (out < p) is deliberately NOT applied here.
-// Task 3 implements AliasCheckField and wires it in, with its regression test.
-// Until then this template is not sound against p-aliasing.
+// Field-generic Num2Bits_strict: decomposes in into fieldBits() bits and
+// proves the decomposition is canonical (value < p), so in and in+p cannot
+// both decompose.
 template Num2BitsStrict() {
     signal input in;
     signal output out[fieldBits()];
 
     component n2b = Num2Bits(fieldBits());
+    component alias = AliasCheckField();
     in ==> n2b.in;
 
     for (var i = 0; i < fieldBits(); i++) {
         n2b.out[i] ==> out[i];
+        n2b.out[i] ==> alias.in[i];
+    }
+
+    // CompConstantField walks compBits() bits; on bls12381 that is one more
+    // than fieldBits(). The pad bits are a LIVE comparison input (p-1 has bit
+    // 254 set and bit 255 clear), so each is fixed to the constant 0 by a real
+    // constraint, never left as a free signal. Empty loop on bn128.
+    for (var i = fieldBits(); i < compBits(); i++) {
+        alias.in[i] <== 0;
     }
 }
 
@@ -134,4 +143,19 @@ template CompConstantField(ct) {
     num2bits.in <== sout;
 
     out <== num2bits.out[pairs];
+}
+
+// Soundness check that in[] (little-endian bits) encodes a value < p, i.e.
+// <= p-1. CompConstantField(-1) compares against p-1 of the field being
+// compiled (a different constant per prime, by design) and returns 1 if
+// in > p-1; that output is constrained to 0.
+template AliasCheckField() {
+    signal input in[compBits()];
+
+    component cmp = CompConstantField(-1);
+    for (var i = 0; i < compBits(); i++) {
+        in[i] ==> cmp.in[i];
+    }
+
+    cmp.out === 0;
 }
