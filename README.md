@@ -29,6 +29,22 @@ curve-bound constants dispatched at compile time. When bumping circomlib, re-ven
 
 `./generate.sh` is still expected to fail on the identifier layout until phase 3.
 
+# Running the tests
+
+The test fixtures under `testvectorgen/**/testdata` are generated and git-ignored, so
+generate them before running the suite for the first time:
+
+```bash
+cd testvectorgen && go test ./... && cd ..
+npm ci
+npm test
+```
+
+Skipping the generator makes the affected spec file fail with
+`ReferenceError: require is not defined in ES module scope`: the missing fixture makes mocha's
+`require()` of the spec throw, mocha retries the file with `import()`, and the error it reports
+points at the spec's first `require` instead of the missing JSON.
+
 # Building and trusted setup
 
 First install the npm dependencies:
