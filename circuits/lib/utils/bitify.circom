@@ -79,7 +79,10 @@ template CompConstantField(ct) {
     assert(compPairs(254) == 127);                            // 127 pairs
     assert(compInitB(compPairs(254)) == (1 << 128) - 1);      // initial b
     assert(compSumBits(compPairs(254)) == 135);               // Num2Bits(135)
-    assert(compPairs(254) == 127);                            // out bit index
+    // The fourth value, upstream's out bit index 127, gets no assert of its
+    // own: the index IS `pairs`, so any assert on it would restate the first
+    // guard. It is pinned by the differential vectors in
+    // test/utils/bitify.test.ts, not here. Three guards, four values.
     // ...and the padded width must really split into whole pairs.
     assert(pairs * 2 == compBits());
 
