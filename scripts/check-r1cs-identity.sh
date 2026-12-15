@@ -34,7 +34,7 @@ WORK="$(mktemp -d)"
 cleanup() { git worktree remove --force "$WORK/base" >/dev/null 2>&1 || true; git worktree prune; rm -rf "$WORK"; }
 trap cleanup EXIT
 
-git worktree add --detach "$WORK/base" "$BASE" >/dev/null 2>&1
+git worktree add --detach "$WORK/base" "$BASE" >/dev/null
 # a worktree has no node_modules; circomlib includes resolve through it
 ln -s "$ROOT/node_modules" "$WORK/base/node_modules"
 

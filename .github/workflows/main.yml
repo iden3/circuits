@@ -40,5 +40,8 @@ jobs:
     - name: Test circom circuits
       run: npm run test
 
+    # Runs even when the mocha step fails (it currently does, on a pre-existing
+    # ES-module breakage); otherwise this step would be skipped, never red.
     - name: BN254 R1CS identity gate
+      if: ${{ !cancelled() }}
       run: ./scripts/check-r1cs-identity.sh
