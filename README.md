@@ -30,9 +30,9 @@ mismatch compiles and then fails during `groth16 setup`.
 Examples:
 
 ```bash
-./compile-circuit.sh circuits/authV3.circom build/powersOfTau28_hez_final_16.ptau
-./compile-circuit.sh circuits/stateTransitionV3.circom build/powersOfTau28_hez_final_16.ptau
-./compile-circuit.sh circuits/authV3.circom build/pot16_bls12381_final.ptau bls12381
+./compile-circuit.sh circuits/authV3.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/stateTransitionV3.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/authV3.circom ./pot18_bls12381_final.ptau bls12381
 ```
 
 **Note**: only `bn128` is supported end to end. The circuits and circomlib assume a
