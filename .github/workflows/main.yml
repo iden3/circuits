@@ -50,6 +50,10 @@ jobs:
       if: ${{ !cancelled() }}
       run: npx mocha --timeout 200000 -r ts-node/register test/utils/poseidonConstants.test.ts
 
+    - name: Curve guard and vendored-include guard
+      if: ${{ !cancelled() }}
+      run: npx mocha --timeout 200000 -r ts-node/register test/utils/unsupportedCurve.test.ts test/utils/poseidonCircuit.test.ts
+
     - name: Poseidon Go oracle
       if: ${{ !cancelled() }}
       run: ./scripts/check-poseidon-oracle.sh
@@ -62,7 +66,7 @@ jobs:
     - name: No circuit includes circomlib's own vendored files
       if: ${{ !cancelled() }}
       run: |
-        if grep -rnE '^[[:space:]]*include[[:space:]]+"[^"]*circomlib/circuits/(babyjub|eddsaposeidon|montgomery|escalarmul[a-z0-9]*|poseidon|smthash_poseidon)\.circom"' circuits/; then
+        if grep -rnE '^[[:space:]]*include[[:space:]]+"[^"]*circomlib/circuits/(smt/)?(babyjub|eddsaposeidon|montgomery|escalarmul[a-z0-9]*|poseidon|smthash_poseidon|smtverifier)\.circom"' circuits/; then
           echo "circuits/ must not include circomlib's own copy of a vendored file" >&2
           exit 1
         fi

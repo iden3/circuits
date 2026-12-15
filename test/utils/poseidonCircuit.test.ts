@@ -21,8 +21,13 @@ const circomlibPoseidon = path.join(circomlibDir, "poseidon.circom");
 // Baby Jubjub constants on BLS12-381.
 const VENDORED_CLUSTER = [
     "poseidon.circom", "babyjub.circom", "montgomery.circom", "escalarmulany.circom",
-    "escalarmulfix.circom", "eddsaposeidon.circom", "smthash_poseidon.circom",
+    "escalarmulfix.circom", "eddsaposeidon.circom",
+    path.join("smt", "smthash_poseidon.circom"), path.join("smt", "smtverifier.circom"),
 ].map((f) => path.join(circomlibDir, f));
+// A cluster entry that names no file can never match; fail loudly instead.
+for (const v of VENDORED_CLUSTER) {
+    if (!fs.existsSync(v)) throw new Error(`vendored-cluster entry does not exist in circomlib: ${v}`);
+}
 
 function listCircom(dir: string): string[] {
     const out: string[] = [];
