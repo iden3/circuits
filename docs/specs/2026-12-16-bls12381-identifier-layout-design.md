@@ -207,13 +207,31 @@ public signals matching the inputs. The identifier layout is the only item outst
    tracked separately from this decision, and the natural home for the curve-aware field
    bound described under "Off-circuit".
 
+## Consumers of the genesis derivation
+
+Checked, so that approach A's blast radius is known rather than assumed. Both host
+implementations were read directly; neither hard-codes a bit window.
+
+| Implementation | Genesis derivation | Field bound |
+|---|---|---|
+| `go-iden3-core` v2.1.0 | `idenStateData[len-27:]` — top 27 bytes | `fieldIntToBytes` → `CheckBigIntInField` → `constants.Q` (BN254) |
+| `@iden3/js-iden3-core` 1.8.1 | `idenStateData.bytes.slice(len - 27)` — top 27 bytes | `ElemBytes.fromInt` → `checkBigIntInField` → `Constants.Q` (BN254) |
+
+Both express the rule as *bytes of the container*, not as a fixed number of bits, so the
+derivation itself carries over to a 255-bit field untouched. The circuit is the only
+place where the width is hard-coded, which is what approach A corrects.
+
+Both are also gated by the same BN254 bound and will reject a BLS12-381 state above `Q`
+with a data-overflow error. That is a clean failure rather than a wrong identifier, but it
+means **no host-side tool can emit a BLS12-381 identifier until that bound is
+curve-aware** — one change, mirrored in two codebases, and in neither case a redesign.
+
+`ProfileID` needs nothing. It takes the **low** 216 bits of `Poseidon(id, nonce)` —
+`firstNBytes` in Go, `toLittleEndian(int, 27)` in JS, `TakeNBits(27*8)` in the circuit —
+and 216 bits are always available regardless of field width. The three already agree on
+both curves.
+
 ## Open question for the maintainers
 
-Approach A changes only `circuits/`. Off-circuit, the derivation rule is already right and
-needs no redesign, but the BN254 field bound in front of it must be made curve-aware
-before any host-side tool can emit a BLS12-381 identifier.
-
-The question to confirm before implementation: is `go-iden3-core` the only consumer that
-derives genesis from a state? Any other implementation that hard-codes a 214-bit window —
-rather than "top 27 bytes of the container" — needs the same widening and should be named
-here. `js-iden3-core` is the first place to check.
+None blocking. If a third implementation of genesis derivation exists outside these two,
+it should be checked against the same two columns above and named here.
