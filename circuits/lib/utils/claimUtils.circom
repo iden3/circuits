@@ -2,7 +2,7 @@ pragma circom 2.1.1;
 
 include "../../../node_modules/circomlib/circuits/bitify.circom";
 include "./bitify.circom";
-include "../../../node_modules/circomlib/circuits/eddsaposeidon.circom";
+include "./eddsaposeidon.circom";
 include "../smt/smtverifier.circom";
 include "../../../node_modules/circomlib/circuits/mux3.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";

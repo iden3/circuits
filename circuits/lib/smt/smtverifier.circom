@@ -9,10 +9,12 @@
     Drift detector: test/utils/smtverifier.test.ts asserts this file's R1CS is
     byte-identical to circomlib's own at --prime bn128. It goes red when circomlib
     is bumped; that is the signal to re-vendor from the new upstream.
-    The fork is PARTIAL: the other seven includes below (gates, comparators,
-    switcher, smtlevins, smtverifierlevel, smtverifiersm, smthash_poseidon) still
-    resolve live into node_modules. After a circomlib upgrade a frozen verifier body
-    would sit on updated helper templates, so re-vendor and re-check together.
+    The fork is PARTIAL: five of the includes below (gates, comparators,
+    switcher, smtlevins, smtverifierlevel, smtverifiersm) still resolve live into
+    node_modules. After a circomlib upgrade a frozen verifier body would sit on
+    updated helper templates, so re-vendor and re-check together.
+    smthash_poseidon is now vendored alongside this file, because its node hashes
+    must use the field-dispatched Poseidon rather than circomlib's BN254 one.
 */
 
 /*
@@ -53,7 +55,7 @@ include "../../../node_modules/circomlib/circuits/switcher.circom";
 include "../../../node_modules/circomlib/circuits/smt/smtlevins.circom";
 include "../../../node_modules/circomlib/circuits/smt/smtverifierlevel.circom";
 include "../../../node_modules/circomlib/circuits/smt/smtverifiersm.circom";
-include "../../../node_modules/circomlib/circuits/smt/smthash_poseidon.circom";
+include "./smthash_poseidon.circom";
 
 template SMTVerifier(nLevels) {
     signal input enabled;

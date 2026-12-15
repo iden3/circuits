@@ -3,10 +3,9 @@ pragma circom 2.1.1;
 
 include "../../node_modules/circomlib/circuits/babyjub.circom";
 include "../../node_modules/circomlib/circuits/comparators.circom";
-include "../../node_modules/circomlib/circuits/poseidon.circom";
+include "utils/poseidon.circom";
 include "../../node_modules/circomlib/circuits/bitify.circom";
 include "smt/smtverifier.circom";
-include "../../node_modules/circomlib/circuits/smt/smtprocessor.circom";
 include "utils/safeOne.circom";
 include "idOwnership.circom";
 

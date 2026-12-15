@@ -2,7 +2,7 @@ pragma circom 2.1.1;
 
 include "../../node_modules/circomlib/circuits/mux1.circom";
 include "../../node_modules/circomlib/circuits/comparators.circom";
-include "../../node_modules/circomlib/circuits/eddsaposeidon.circom";
+include "../lib/utils/eddsaposeidon.circom";
 include "../lib/idOwnership.circom";
 include "../lib/utils/idUtils.circom";
 include "../lib/utils/safeOne.circom";

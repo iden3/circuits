@@ -2,6 +2,11 @@
 // (see scripts/vendor/poseidon-constants/PROVENANCE.md) into normalized JSON.
 //
 // Usage: node scripts/gen-poseidon-constants.js <go-file> <out.json>
+//        node scripts/gen-poseidon-constants.js --circom <in.json> <out.circom>
+//
+// The second form emits the circom lookup functions (POSEIDON_C_BLS12381 and
+// friends) from the JSON, so the JSON stays the single source of both the host
+// implementation's constants and the circuit's.
 //
 // The Go file is a literal Strings{F, C, M, P, S}. Values are quoted hex without
 // a 0x prefix and with leading zeros stripped. Output values are lowercase
@@ -83,15 +88,81 @@ function generate(goFilePath) {
   return { F: out.F, C: out.C, S: out.S, M: out.M, P: out.P };
 }
 
-module.exports = { generate };
+// --- circom emission -------------------------------------------------------
+//
+// Mirrors the shape of circomlib's poseidon_constants.circom: one function per
+// array, an if/else-if chain on t, and assert(0) outside t = 2..17. Names are
+// suffixed so the BN254 originals and these can be included side by side.
+
+function indentedList(value, indent) {
+  const pad = " ".repeat(indent);
+  if (typeof value === "string") return pad + value;
+  const inner = value.map((v) => indentedList(v, indent + 4)).join(",\n");
+  return `${pad}[\n${inner}\n${pad}]`;
+}
+
+function lookupFunction(name, perT, fallback) {
+  const arms = perT.map((value, i) => {
+    const t = i + 2;
+    const head = i === 0 ? `    if (t == ${t}) {` : `    } else if (t == ${t}) {`;
+    return `${head}\n        return\n${indentedList(value, 8)};`;
+  });
+  return [
+    `function ${name}(t) {`,
+    ...arms,
+    "    } else {",
+    "        assert(0);",
+    `        return ${fallback};`,
+    "    }",
+    "}",
+  ].join("\n");
+}
+
+// `json` is the object generate() produces; `suffix` names the field, e.g.
+// "_BLS12381" yields POSEIDON_C_BLS12381.
+function circomSource(json, suffix) {
+  validateShape(json);
+  return [
+    "// GENERATED FILE - DO NOT EDIT.",
+    "// Produced by scripts/gen-poseidon-constants.js --circom from the JSON",
+    "// constants in test/host/constants/, which the host Poseidon also reads.",
+    `// Field modulus: ${json.F}`,
+    "",
+    "pragma circom 2.0.0;",
+    "",
+    lookupFunction(`POSEIDON_C${suffix}`, json.C, "[0]"),
+    "",
+    lookupFunction(`POSEIDON_S${suffix}`, json.S, "[0]"),
+    "",
+    lookupFunction(`POSEIDON_M${suffix}`, json.M, "[[0]]"),
+    "",
+    lookupFunction(`POSEIDON_P${suffix}`, json.P, "[[0]]"),
+    "",
+  ].join("\n");
+}
+
+module.exports = { generate, circomSource };
 
 if (require.main === module) {
-  const [, , goFile, outFile] = process.argv;
-  if (!goFile || !outFile) {
-    console.error(
-      "usage: node scripts/gen-poseidon-constants.js <go-file> <out.json>",
-    );
-    process.exit(1);
+  const argv = process.argv.slice(2);
+  if (argv[0] === "--circom") {
+    const [, inFile, outFile] = argv;
+    if (!inFile || !outFile) {
+      console.error(
+        "usage: node scripts/gen-poseidon-constants.js --circom <in.json> <out.circom>",
+      );
+      process.exit(1);
+    }
+    const json = JSON.parse(fs.readFileSync(inFile, "utf8"));
+    fs.writeFileSync(outFile, circomSource(json, "_BLS12381"));
+  } else {
+    const [goFile, outFile] = argv;
+    if (!goFile || !outFile) {
+      console.error(
+        "usage: node scripts/gen-poseidon-constants.js <go-file> <out.json>",
+      );
+      process.exit(1);
+    }
+    fs.writeFileSync(outFile, JSON.stringify(generate(goFile)) + "\n");
   }
-  fs.writeFileSync(outFile, JSON.stringify(generate(goFile)) + "\n");
 }
