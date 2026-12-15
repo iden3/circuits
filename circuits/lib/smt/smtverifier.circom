@@ -4,6 +4,15 @@
       - Num2Bits_strict() -> Num2BitsStrict() (field-generic, see ../utils/bitify.circom)
       - include paths rewritten for this location.
     The GPL-3.0-or-later header below is retained from upstream.
+
+    DO NOT hand-edit this file.
+    Drift detector: test/utils/smtverifier.test.ts asserts this file's R1CS is
+    byte-identical to circomlib's own at --prime bn128. It goes red when circomlib
+    is bumped; that is the signal to re-vendor from the new upstream.
+    The fork is PARTIAL: the other seven includes below (gates, comparators,
+    switcher, smtlevins, smtverifierlevel, smtverifiersm, smthash_poseidon) still
+    resolve live into node_modules. After a circomlib upgrade a frozen verifier body
+    would sit on updated helper templates, so re-vendor and re-check together.
 */
 
 /*

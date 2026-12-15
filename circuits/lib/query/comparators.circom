@@ -63,6 +63,7 @@ template InWithDynamicArraySize(maxValueArraySize){
 // retired bn128-only comparator's split, so the constraint system is unchanged.
 template LessThanField() {
     var lowBits = 252;
+    assert(fieldBits() > lowBits);
     var highBits = fieldBits() - lowBits;
 
     signal input in[2];

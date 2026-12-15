@@ -197,11 +197,16 @@ template cutState() {
 
 	signal stateBits[fieldBits()] <== Num2BitsStrict()(in);
 
+	// Window: state bits [windowStart, windowStart + payloadBits). Both the copy
+	// loop and the zero-guard below derive from these two, so they cannot drift.
+	var windowStart = 16+16+8;
+	var payloadBits = 216-2;
+
 	component cut = Bits2Num(216);
 	// The output is state bits 40..253 in a 216-bit window; its two top bits are
 	// always 0 (bits 254 and 255 of the state are not part of the window).
-	for (var i=0; i<216-2; i++) {
-		cut.in[i] <== stateBits[i+16+16+8];
+	for (var i=0; i<payloadBits; i++) {
+		cut.in[i] <== stateBits[i+windowStart];
 	}
 	cut.in[214] <== 0;
 	cut.in[215] <== 0;
@@ -211,7 +216,7 @@ template cutState() {
 	// state bits at index >= 254; they must be zero, otherwise they would be
 	// silently dropped from the derivation. Phase 3 decides the identifier layout
 	// for a 255-bit field. Empty loop (no constraints) when fieldBits() == 254.
-	for (var i=254; i<fieldBits(); i++) {
+	for (var i=windowStart+payloadBits; i<fieldBits(); i++) {
 		stateBits[i] === 0;
 	}
 	out <== cut.out;

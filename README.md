@@ -4,6 +4,11 @@ Circuits used by the iden3 core protocol.
 
 The circuits of this repository are compatible with the [go-iden3-core implementation](https://github.com/iden3/go-iden3-core)
 
+# BN254 constraint system must not change
+
+Do not change the BN254 (`bn128`) constraint system of any circuit: deployed on-chain verifiers
+depend on it. `./scripts/check-r1cs-identity.sh` enforces this in CI by comparing R1CS hashes against the merge base with master.
+
 # Building and trusted setup
 
 First install the npm dependencies:
@@ -25,9 +30,9 @@ mismatch compiles and then fails during `groth16 setup`.
 Examples:
 
 ```bash
-./compile-circuit.sh circuits/auth.circom build/powersOfTau28_hez_final_16.ptau
-./compile-circuit.sh circuits/stateTransition.circom build/powersOfTau28_hez_final_16.ptau
-./compile-circuit.sh circuits/auth.circom build/pot16_bls12381_final.ptau bls12381
+./compile-circuit.sh circuits/authV3.circom build/powersOfTau28_hez_final_16.ptau
+./compile-circuit.sh circuits/stateTransitionV3.circom build/powersOfTau28_hez_final_16.ptau
+./compile-circuit.sh circuits/authV3.circom build/pot16_bls12381_final.ptau bls12381
 ```
 
 **Note**: only `bn128` is supported end to end. The circuits and circomlib assume a
