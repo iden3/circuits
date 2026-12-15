@@ -9,6 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
+      with:
+        # the R1CS identity gate needs git merge-base against master
+        fetch-depth: 0
 
     # Node is set explicitly: the runner image's own Node changes with the
     # image and broke the tests when ubuntu-latest moved to 26.04.
@@ -36,3 +39,6 @@ jobs:
 
     - name: Test circom circuits
       run: npm run test
+
+    - name: BN254 R1CS identity gate
+      run: ./scripts/check-r1cs-identity.sh
