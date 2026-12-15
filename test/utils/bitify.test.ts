@@ -215,38 +215,23 @@ describe("AliasCheckField", function () {
 describe("Num2BitsStrict alias wiring", function () {
     this.timeout(200000);
 
-    it("Num2BitsStrict rejects an aliased decomposition on bn128", async () => {
-        // in = 1 has a second 254-bit decomposition: the bits of p+1. Take the
-        // honest witness, overwrite out[] with those bits, and the constraints
-        // must fail. NOTE: the other intermediate signals are not recomputed, so
-        // this alone would fail even without the alias check; the mutation run
-        // (removing `cmp.out === 0`) is what proves the rejection tests bite.
-        // The alias rejection itself is pinned by the AliasCheckField tests.
-        const c = await tester(circuitPath, { prime: "bn128" });
-        await c.loadSymbols();
-        const w = await c.calculateWitness({ in: "1" });
-        await c.checkConstraints(w);
-        const evil = toBits(P_BN128 + 1n, 254);
-        const tampered = w.slice();
-        for (let i = 0; i < 254; i++) {
-            tampered[c.symbols[`main.out[${i}]`].varIdx] = BigInt(evil[i]);
-            tampered[c.symbols[`main.n2b.out[${i}]`].varIdx] = BigInt(evil[i]);
-        }
-        let threw = false;
-        try {
-            await c.checkConstraints(tampered);
-        } catch (e) {
-            threw = true;
-        }
-        expect(threw).to.equal(true);
-    });
-
-    it("Num2BitsStrict gains alias constraints, none for the pad bit as a signal", async () => {
+    it("Num2BitsStrict wires the alias check, and the pad bit is a folded constant", async () => {
         const bn = await tester(circuitPath, { prime: "bn128" });
         const bl = await tester(circuitPath, { prime: "bls12381" });
-        await bn.loadConstraints();
-        await bl.loadConstraints();
+        for (const c of [bn, bl]) {
+            await c.loadSymbols();
+            await c.loadConstraints();
+            expect(c.symbols["main.alias.cmp.out"], "alias check present").to.exist;
+        }
         expect(bn.constraints.length).to.be.greaterThan(254 + 1);
         expect(bl.constraints.length).to.be.greaterThan(255 + 1);
+
+        // bn128 has no pad bit at all.
+        expect(bn.symbols["main.alias.in[254]"]).to.equal(undefined);
+        // bls12381 pad bit: `<== 0` is discharged by substituting the literal 0
+        // (varIdx -1). A `<-- 0` would leave it a free wire (varIdx >= 0) and
+        // add one wire and one constraint.
+        expect(bl.symbols["main.alias.in[255]"].varIdx).to.equal(-1);
+        expect(bl.nVars).to.equal(522);
     });
 });
