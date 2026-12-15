@@ -12,6 +12,7 @@ export {};
 const P_BLS12381 = 52435875175126190479447740508185965837690552500527637822603658699938581184513n;
 
 const circuitPath = path.join(__dirname, "..", "circuits", "poseidon_dispatch.circom");
+const circuitPath6 = path.join(__dirname, "..", "circuits", "poseidon_dispatch6.circom");
 const circuitsDir = path.join(__dirname, "..", "..", "circuits");
 const circomlibPoseidon = path.join(
     __dirname, "..", "..", "node_modules", "circomlib", "circuits", "poseidon.circom",
@@ -63,6 +64,19 @@ describe("Poseidon circuit", function () {
                 await c.checkConstraints(w);
                 await c.assertOut(w, { out: h.F.toObject(h(inputs)).toString() });
             }
+        }
+    });
+
+    // Arity 2 reads C/S/M/P[t-2] at index 1; arity 6 at index 5. A table
+    // emitted or indexed off by one would pass the first test and fail here.
+    it("arity 6 matches the host on both curves", async () => {
+        for (const prime of ["bn128", "bls12381"] as const) {
+            const c = await tester(circuitPath6, { prime });
+            const h = await buildPoseidonFor(prime);
+            const inputs = [1n, 2n, 3n, 4n, 5n, 6n];
+            const w = await c.calculateWitness({ inputs: inputs.map(String) });
+            await c.checkConstraints(w);
+            await c.assertOut(w, { out: h.F.toObject(h(inputs)).toString() });
         }
     });
 
