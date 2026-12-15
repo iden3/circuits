@@ -1,6 +1,9 @@
 pragma circom 2.1.1;
 
 include "../../../node_modules/circomlib/circuits/bitify.circom";
+// nbits(); also reached transitively via bitify -> comparators, included
+// explicitly so the dependency is visible.
+include "../../../node_modules/circomlib/circuits/binsum.circom";
 
 // Bit length of the scalar field prime: 254 on bn128, 255 on bls12381.
 // -1 evaluates to p-1 in the field; shifting right until zero counts its bits.
@@ -28,4 +31,104 @@ template Num2BitsStrict() {
     for (var i = 0; i < fieldBits(); i++) {
         n2b.out[i] ==> out[i];
     }
+}
+
+// Width CompConstantField works over: fieldBits() rounded up to an even number,
+// because the comparison walks the input two bits at a time.
+// 254 on bn128 (already even), 256 on bls12381 (255 is odd).
+// On bls12381 the top bit is always 0 for a field element, since p < 2^255.
+function compBits() {
+    return fieldBits() + (fieldBits() % 2);
+}
+
+// The constants circomlib's CompConstant hardcodes for a 254-bit field,
+// re-derived from the width. All three are also the out bit index's source:
+// the answer is bit compPairs(width) of the accumulated sum.
+//
+// compPairs: the comparison walks two bits at a time. Upstream: 127 for 254.
+function compPairs(width) {
+    return width \ 2;
+}
+
+// compInitB: at pair i the recurrence has a = 2^i and b = 2^(pairs+1) - 2^i,
+// so b must start at 2^(pairs+1) - 1. Upstream: (1 << 128) - 1 for pairs = 127.
+function compInitB(pairs) {
+    return (2 ** (pairs + 1)) - 1;
+}
+
+// compSumBits: each pair contributes at most 2^(pairs+1), so the accumulated
+// sum is below pairs * 2^(pairs+1) < 2^(pairs + 1 + nbits(pairs)). The answer
+// is bit `pairs` of that sum. Upstream: Num2Bits(135) for pairs = 127.
+function compSumBits(pairs) {
+    return pairs + 1 + nbits(pairs);
+}
+
+// Field-generic circomlib CompConstant: returns 1 if in (in binary) > ct.
+//
+// Upstream processes exactly 254 bits as 127 pairs; here the width comes from
+// the prime. A wrong derivation would still compile and still prove, it would
+// just compare the wrong thing, so the derived values are pinned below against
+// the constants upstream hardcodes.
+template CompConstantField(ct) {
+    var pairs = compPairs(compBits());
+
+    // Compile-time guard. Fed the 254-bit width, the very formulas used below
+    // must reproduce circomlib's four hardcoded values exactly. A derivation
+    // that drifts still compiles and still proves -- it just compares the wrong
+    // thing -- so it has to fail loudly here instead.
+    assert(compPairs(254) == 127);                            // 127 pairs
+    assert(compInitB(compPairs(254)) == (1 << 128) - 1);      // initial b
+    assert(compSumBits(compPairs(254)) == 135);               // Num2Bits(135)
+    assert(compPairs(254) == 127);                            // out bit index
+    // ...and the padded width must really split into whole pairs.
+    assert(pairs * 2 == compBits());
+
+    signal input in[compBits()];
+    signal output out;
+
+    signal parts[pairs];
+    signal sout;
+
+    var clsb;
+    var cmsb;
+    var slsb;
+    var smsb;
+
+    var sum = 0;
+
+    var b = compInitB(pairs);
+    var a = 1;
+    var e = 1;
+    var i;
+
+    for (i = 0; i < pairs; i++) {
+        clsb = (ct >> (i*2)) & 1;
+        cmsb = (ct >> (i*2+1)) & 1;
+        slsb = in[i*2];
+        smsb = in[i*2+1];
+
+        if ((cmsb==0)&&(clsb==0)) {
+            parts[i] <== -b*smsb*slsb + b*smsb + b*slsb;
+        } else if ((cmsb==0)&&(clsb==1)) {
+            parts[i] <== a*smsb*slsb - a*slsb + b*smsb - a*smsb + a;
+        } else if ((cmsb==1)&&(clsb==0)) {
+            parts[i] <== b*smsb*slsb - a*smsb + a;
+        } else {
+            parts[i] <== -a*smsb*slsb + a;
+        }
+
+        sum = sum + parts[i];
+
+        b = b -e;
+        a = a +e;
+        e = e*2;
+    }
+
+    sout <== sum;
+
+    component num2bits = Num2Bits(compSumBits(pairs));
+
+    num2bits.in <== sout;
+
+    out <== num2bits.out[pairs];
 }
