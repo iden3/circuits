@@ -109,7 +109,7 @@ template PoseidonEx(nInputs, nOuts) {
     // ./bitify.circom) is 254 on bn128 and 255 on bls12381. The branch must sit
     // here rather than in a helper function: an array sized from a parameter
     // cannot be declared function-local ("Non constant expression").
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var C[t*nRoundsF + nRoundsP];
     var S[  N_ROUNDS_P[t-2]  *  (t*2-1)  ];
     var M[t][t];

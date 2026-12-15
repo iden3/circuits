@@ -13,7 +13,7 @@ template ForceBabyCheckIfEnabled() {
 
     // Field dispatch: Baby Jubjub on bn128, Jubjub on bls12381. fieldBits()
     // comes from ./bitify.circom; the branch must sit inside a template.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var a;
     var d;
     if (fieldBits() == 254) {

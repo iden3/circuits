@@ -55,7 +55,7 @@ template BabyAdd() {
     // Field dispatch: Baby Jubjub on bn128, Jubjub on bls12381.
     // See ./bitify.circom for fieldBits(); the branch must sit inside a
     // template, a function-local one is rejected as a non-constant expression.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var a;
     var d;
     if (fieldBits() == 254) {
@@ -105,7 +105,7 @@ template BabyCheck() {
     // Field dispatch: Baby Jubjub on bn128, Jubjub on bls12381.
     // See ./bitify.circom for fieldBits(); the branch must sit inside a
     // template, a function-local one is rejected as a non-constant expression.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var a;
     var d;
     if (fieldBits() == 254) {
@@ -129,7 +129,7 @@ template BabyPbk() {
     signal output Ay;
 
     // Field dispatch: Baby Jubjub's generator on bn128, Jubjub's on bls12381.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var BASE8[2];
     if (fieldBits() == 254) {
         BASE8[0] = 5299619240641551281634865583518297030282874472190772894086521144482721001553;

@@ -81,7 +81,7 @@ template EdDSAPoseidonVerifier() {
 
     // Field dispatch: the bound is the curve's own subOrder - 1, so
     // CompConstant fires for every S >= subOrder.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var SUBORDER_MINUS_1;
     if (fieldBits() == 254) {
         SUBORDER_MINUS_1 = 2736030358979909402780800718157159386076813972158567259200215660948447373040;
@@ -148,7 +148,7 @@ template EdDSAPoseidonVerifier() {
 
     // Field dispatch: the curve's own BASE8 (8 * Generator, the generator of
     // the prime-order subgroup).
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var BASE8[2];
     if (fieldBits() == 254) {
         BASE8[0] = 5299619240641551281634865583518297030282874472190772894086521144482721001553;

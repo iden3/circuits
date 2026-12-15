@@ -5,28 +5,38 @@ import { expect } from "chai";
 
 export {};
 
-// Goldilocks is a prime circom accepts whose field is 64 bits wide. The dispatch
-// sites select curve constants on fieldBits(), so a field that is neither 254 nor
-// 255 bits must stop compilation instead of silently falling into the BN254 arm.
-// Note: the guard is by bit width only, so other 255-bit primes (pallas, vesta)
-// are NOT rejected and select the BLS12-381 arm; that is a known limitation.
+// The dispatch sites select curve constants on fieldBits(). Bit width does not
+// identify a field (vesta and pallas are 255 bits, grumpkin 254), so the guard
+// compares the prime itself. Every prime circom supports other than the two
+// target curves must be rejected by our assert (T3001), not by anything else.
 const dir = path.join(__dirname, "..", "circuits");
+const circuits = ["poseidon_dispatch.circom", "eddsa_dispatch.circom"];
+const unsupported = ["vesta", "pallas", "grumpkin", "goldilocks", "secq256r1"];
+
+async function compileError(circuit: string, prime: string): Promise<string | undefined> {
+    try {
+        await tester(path.join(dir, circuit), { prime });
+    } catch (e: any) {
+        return String(e && (e.message || e));
+    }
+    return undefined;
+}
 
 describe("Unsupported curve guard", function () {
     this.timeout(200000);
 
-    for (const name of ["poseidon_dispatch.circom", "eddsa_dispatch.circom"]) {
-        it(`${name} fails on an unsupported prime (goldilocks), via the assert`, async () => {
-            let message: string | undefined;
-            try {
-                await tester(path.join(dir, name), { prime: "goldilocks" });
-            } catch (e: any) {
-                message = String(e && (e.message || e));
-            }
-            expect(message, "compilation must fail").to.not.equal(undefined);
-            // Fail for our assert, not for an unknown prime name or a missing file.
-            expect(message).to.match(/assert/i);
-            expect(message).to.not.match(/invalid value|unknown prime|No such file/i);
-        });
+    for (const circuit of circuits) {
+        for (const prime of unsupported) {
+            it(`${circuit} rejects ${prime} via the assert`, async () => {
+                const message = await compileError(circuit, prime);
+                expect(message, "compilation must fail").to.not.equal(undefined);
+                expect(message).to.match(/False assert reached|T3001/);
+            });
+        }
+        for (const prime of ["bn128", "bls12381"]) {
+            it(`${circuit} still compiles on ${prime}`, async () => {
+                expect(await compileError(circuit, prime)).to.equal(undefined);
+            });
+        }
     }
 });

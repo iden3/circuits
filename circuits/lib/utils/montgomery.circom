@@ -114,7 +114,7 @@ template MontgomeryAdd() {
     // Field dispatch: Baby Jubjub on bn128, Jubjub on bls12381.
     // See ./bitify.circom for fieldBits(); the branch must sit inside a
     // template, a function-local one is rejected as a non-constant expression.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var a;
     var d;
     if (fieldBits() == 254) {
@@ -157,7 +157,7 @@ template MontgomeryDouble() {
     // Field dispatch: Baby Jubjub on bn128, Jubjub on bls12381.
     // See ./bitify.circom for fieldBits(); the branch must sit inside a
     // template, a function-local one is rejected as a non-constant expression.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var a;
     var d;
     if (fieldBits() == 254) {

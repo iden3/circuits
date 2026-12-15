@@ -17,6 +17,17 @@ function fieldBits() {
     return n;
 }
 
+// 1 iff the scalar field is bn128 or bls12381. Bit width does not identify a
+// field (vesta and pallas are 255 bits, grumpkin is 254), so this compares p-1
+// itself. Dispatch sites guard with assert(fieldIsSupported()) and then select
+// on fieldBits(), which is sound because only those two fields get past it.
+function fieldIsSupported() {
+    var pm1 = -1;
+    var bn254 = 21888242871839275222246405745257275088548364400416034343698204186575808495616;
+    var bls12381 = 52435875175126190479447740508185965837690552500527637822603658699938581184512;
+    return pm1 == bn254 || pm1 == bls12381;
+}
+
 // Field-generic Num2Bits_strict: decomposes in into fieldBits() bits and
 // proves the decomposition is canonical (value < p), so in and in+p cannot
 // both decompose.

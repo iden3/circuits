@@ -166,7 +166,7 @@ template EscalarMulAny(n) {
 
     // Field dispatch: the point substituted for a zero input point is the
     // curve's own BASE8 -- Baby Jubjub's on bn128, Jubjub's on bls12381.
-    assert(fieldBits() == 254 || fieldBits() == 255);
+    assert(fieldIsSupported());
     var G8x;
     var G8y;
     if (fieldBits() == 254) {
