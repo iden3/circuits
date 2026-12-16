@@ -40,15 +40,14 @@ jobs:
     - name: Test circom circuits
       run: npm run test
 
-    # Runs even when the mocha step fails (it currently does, on a pre-existing
-    # ES-module breakage); otherwise this step would be skipped, never red.
+    # Runs even when the mocha step fails, so a test failure does not skip this gate.
     - name: BN254 R1CS identity gate
       if: ${{ !cancelled() }}
       run: ./scripts/check-r1cs-identity.sh
 
     # The BLS12-381 host, EdDSA, SMT and Jubjub tests all live in test/utils. They
-    # otherwise run only inside `npm run test`, which is red on a pre-existing ES
-    # module failure, so a regression there would not change CI's colour.
+    # otherwise run only inside `npm run test`; this step runs them on their own and
+    # even when that step fails, so they are always reported.
     - name: BLS12-381 unit tests
       if: ${{ !cancelled() }}
       run: npx mocha --timeout 200000 -r ts-node/register 'test/utils/*.test.ts'

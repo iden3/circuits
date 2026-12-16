@@ -71,9 +71,11 @@ Examples:
 ./compile-circuit.sh circuits/authV3.circom ./pot18_bls12381_final.ptau bls12381
 ```
 
-**Note**: only `bn128` is supported end to end. The circuits and circomlib assume a
-254-bit scalar field in several places, so other primes compile and set up but fail
-during witness generation.
+**Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
+witnesses and verifies Groth16 proofs for the circuits in this repo, but has no
+host-side tooling: `go-iden3-core` and `@iden3/js-iden3-core` gate identifier derivation
+behind a BN254 field bound, so BLS12-381 inputs must be produced by hand. Any other prime
+is rejected at compile time by `fieldIsSupported()`.
 
 ## Work with `s3_util.js` script
 

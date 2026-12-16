@@ -1,6 +1,6 @@
 # BLS12-381 identifier layout — design
 
-**Status:** proposed, awaiting decision
+**Status:** accepted — implemented by docs/plans/2026-12-16-bls12381-identifier-layout.md
 **Phase:** 3 (identity data on BLS12-381)
 **Supersedes the open question left by:** [phase 2 design](2026-12-15-bls12381-poseidon-eddsa-design.md)
 
@@ -176,7 +176,10 @@ removes the restriction entirely instead of managing it.
 
 ### Verification already performed
 
-Approach A was implemented against this tree, measured, and reverted:
+Approach A is implemented and covered by committed tests
+(`test/utils/idUtils.test.ts`, `test/utils/idUtils_genesisRoundTrip.test.ts`). The R1CS
+measurements taken while evaluating it, which `./scripts/check-r1cs-identity.sh` still
+reproduces:
 
 | Check | Result |
 |---|---|
@@ -198,12 +201,14 @@ public signals matching the inputs. The identifier layout is the only item outst
 
 ## What is left to the builder
 
-1. Apply approach A to `cutState` in `circuits/lib/utils/idUtils.circom` and delete the
-   phase-1 zero guard, whose comment points here.
-2. Add a test fixing the derivation on both curves: a state with bit 254 set must yield
-   the genesis that the byte-level rule gives, and BN254 behaviour must be unchanged.
-3. Run `./scripts/check-r1cs-identity.sh`; it must stay at `identical=11`.
-4. Decide whether the test-vector generator becomes a committed tool or stays throwaway —
+1. ~~Apply approach A to `cutState` in `circuits/lib/utils/idUtils.circom` and delete the
+   phase-1 zero guard, whose comment points here.~~ Done.
+2. ~~Add a test fixing the derivation on both curves: a state with bit 254 set must yield
+   the genesis that the byte-level rule gives, and BN254 behaviour must be unchanged.~~
+   Done (`test/utils/idUtils.test.ts`, `test/utils/idUtils_genesisRoundTrip.test.ts`).
+3. ~~Run `./scripts/check-r1cs-identity.sh`; it must stay at `identical=11`.~~ Done:
+   `identical=11 diverged/one-sided=0 skipped=1 of 12 targets`.
+4. Open: decide whether the test-vector generator becomes a committed tool or stays throwaway —
    tracked separately from this decision, and the natural home for the curve-aware field
    bound described under "Off-circuit".
 
