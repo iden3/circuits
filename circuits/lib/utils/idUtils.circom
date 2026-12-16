@@ -195,6 +195,8 @@ template cutState() {
 	signal input in;
 	signal output out;
 
+	// Load-bearing: a narrow prime compiles without complaint and miscomputes
+	// the window, so this is not a redundant restatement of the guard elsewhere.
 	assert(fieldIsSupported());
 
 	signal stateBits[fieldBits()] <== Num2BitsStrict()(in);

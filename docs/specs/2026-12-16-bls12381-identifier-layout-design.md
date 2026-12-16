@@ -12,7 +12,7 @@ below). One decision remained before BLS12-381 identities behave like BN254 ones
 the genesis part of an identifier is derived from a 255-bit state.** It is now made
 and implemented (see Status).
 
-This document states the problem, the options, and a recommendation. The choice is
+This document stated the problem, the options, and a recommendation. The choice is
 consensus-visible — it determines what identifier a given state yields — so it is
 recorded here rather than settled in code.
 

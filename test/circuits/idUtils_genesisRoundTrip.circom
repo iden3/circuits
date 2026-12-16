@@ -11,6 +11,7 @@ template GenesisRoundTrip() {
     signal output id;
     signal output genesis;
     signal output typOut;
+    signal output checksum;
 
     signal cut <== cutState()(state);
     id <== NewID()(typ, cut);
@@ -19,7 +20,7 @@ template GenesisRoundTrip() {
     split.id <== id;
     genesis <== split.genesis;
     typOut <== split.typ;
-    _ <== split.checksum;
+    checksum <== split.checksum;
 }
 
 component main = GenesisRoundTrip();

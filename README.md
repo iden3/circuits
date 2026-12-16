@@ -27,7 +27,7 @@ and `circuits/lib/smt/*` are vendored from circomlib under upstream's own templa
 curve-bound constants dispatched at compile time. When bumping circomlib, re-vendor them and re-run
 `./scripts/check-r1cs-identity.sh`; no file under `circuits/` may include circomlib's copy (CI enforces it).
 
-`./generate.sh` is still expected to fail on the identifier layout until phase 3.
+The identifier layout is resolved: `./generate.sh` works on either curve given a matching ptau.
 
 # Running the tests
 
@@ -73,7 +73,7 @@ Examples:
 
 **Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
 witnesses and verifies Groth16 proofs (demonstrated for `authV3` and
-`credentialAtomicQueryV3OnChain`), but has no
+`credentialAtomicQueryV3OnChain`; measured by hand, not re-run in CI), but has no
 host-side tooling: `go-iden3-core` and `@iden3/js-iden3-core` gate identifier derivation
 behind a BN254 field bound, so BLS12-381 inputs must be produced by hand. Any other prime
 is rejected at compile time by `fieldIsSupported()`.

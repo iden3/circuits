@@ -25,7 +25,7 @@
 - **BLS12-381 state at the top of the field (`r-1`):** genesis is `(r-1) >> 40`, 215 bits, and must still fit the 216-bit window. — Task 1
 - **BLS12-381 state of exactly `2^254`:** bit 254 set with every lower bit clear, the window position that was previously forced to zero. — Task 1
 - **BN254 state at `p-1`:** the change must not move the derivation at the top of the old field. — Task 1
-- **An unsupported prime narrower than the window (`goldilocks`, 64-bit):** `payloadBits` goes negative, so the build must stop on the curve assert rather than on an out-of-range signal index. — Task 1
+- **An unsupported prime narrower than the window (`goldilocks`, 64-bit):** `payloadBits` is 64 - 40 = 24, positive, so every index is in range and the body compiles cleanly; the zero-filled 24-bit payload would silently feed a `Bits2Num(216)` whose weights wrap modulo the 64-bit prime. The curve assert is the only thing stopping an unsupported prime from producing a wrong genesis. — Task 1
 - **A 215-bit genesis packed into an identifier and split back out:** byte 26 of the genesis field now carries 7 live bits instead of 6, and `CalculateIdChecksum` sums that byte. — Task 2
 
 ## Out of Scope
