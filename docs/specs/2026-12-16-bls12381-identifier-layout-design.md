@@ -8,8 +8,9 @@
 
 Phase 1 made the circuits field-agnostic; phase 2 made Poseidon and EdDSA correct on
 BLS12-381. Both circuits now produce verifying Groth16 proofs on BLS12-381 (evidence
-below). One decision remains before BLS12-381 identities behave like BN254 ones: **how
-the genesis part of an identifier is derived from a 255-bit state.**
+below). One decision remained before BLS12-381 identities behave like BN254 ones: **how
+the genesis part of an identifier is derived from a 255-bit state.** It is now made
+and implemented (see Status).
 
 This document states the problem, the options, and a recommendation. The choice is
 consensus-visible — it determines what identifier a given state yields — so it is
@@ -177,9 +178,10 @@ removes the restriction entirely instead of managing it.
 ### Verification already performed
 
 Approach A is implemented and covered by committed tests
-(`test/utils/idUtils.test.ts`, `test/utils/idUtils_genesisRoundTrip.test.ts`). The R1CS
-measurements taken while evaluating it, which `./scripts/check-r1cs-identity.sh` still
-reproduces:
+(`test/utils/idUtils.test.ts`, `test/utils/idUtils_genesisRoundTrip.test.ts`). The first
+two rows below are BN254 R1CS hashes that `./scripts/check-r1cs-identity.sh` still
+reproduces. The third row is a one-off BLS12-381 witness measurement; the committed tests
+cover it only indirectly, through the round-trip test.
 
 | Check | Result |
 |---|---|
@@ -197,7 +199,7 @@ reference vectors **field for field** on BN254 — 21/21 for `authV3`
 `credentialAtomicQueryV3OnChain`
 (`testvectorgen/credentials/onchain/v3/testdata/sig/less_than_eq_operator.json`) — and
 its BLS12-381 output then produced verifying Groth16 proofs for both circuits, with
-public signals matching the inputs. The identifier layout is the only item outstanding.
+public signals matching the inputs. The identifier layout is resolved; only the item 4 tooling decision below remains.
 
 ## What is left to the builder
 

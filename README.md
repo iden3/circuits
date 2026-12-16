@@ -72,7 +72,8 @@ Examples:
 ```
 
 **Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
-witnesses and verifies Groth16 proofs for the circuits in this repo, but has no
+witnesses and verifies Groth16 proofs (demonstrated for `authV3` and
+`credentialAtomicQueryV3OnChain`), but has no
 host-side tooling: `go-iden3-core` and `@iden3/js-iden3-core` gate identifier derivation
 behind a BN254 field bound, so BLS12-381 inputs must be produced by hand. Any other prime
 is rejected at compile time by `fieldIsSupported()`.
