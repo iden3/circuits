@@ -195,29 +195,24 @@ template cutState() {
 	signal input in;
 	signal output out;
 
+	assert(fieldIsSupported());
+
 	signal stateBits[fieldBits()] <== Num2BitsStrict()(in);
 
-	// Window: state bits [windowStart, windowStart + payloadBits). Both the copy
-	// loop and the zero-guard below derive from these two, so they cannot drift.
+	// genesis is the top 27 bytes of the 32-byte little-endian state container:
+	// floor(state / 2^40), in a 216-bit window. The payload is every state bit
+	// from windowStart up — 214 on bn128, 215 on bls12381 — so the circuit
+	// follows the same byte rule as go-iden3-core on either field.
 	var windowStart = 16+16+8;
-	var payloadBits = 216-2;
+	var payloadBits = fieldBits() - windowStart;
+	assert(payloadBits <= 216);
 
 	component cut = Bits2Num(216);
-	// The output is state bits 40..253 in a 216-bit window; its two top bits are
-	// always 0 (bits 254 and 255 of the state are not part of the window).
 	for (var i=0; i<payloadBits; i++) {
 		cut.in[i] <== stateBits[i+windowStart];
 	}
-	cut.in[214] <== 0;
-	cut.in[215] <== 0;
-
-	// Phase-1 restriction: the genesis part of an identifier is derived from state
-	// bits 40..253 only, as on a 254-bit field. A field wider than 254 bits has
-	// state bits at index >= 254; they must be zero, otherwise they would be
-	// silently dropped from the derivation. Phase 3 decides the identifier layout
-	// for a 255-bit field. Empty loop (no constraints) when fieldBits() == 254.
-	for (var i=windowStart+payloadBits; i<fieldBits(); i++) {
-		stateBits[i] === 0;
+	for (var i=payloadBits; i<216; i++) {
+		cut.in[i] <== 0;
 	}
 	out <== cut.out;
 }

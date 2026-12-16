@@ -10,7 +10,7 @@ export {};
 // compares the prime itself. Every prime circom supports other than the two
 // target curves must be rejected by our assert (T3001), not by anything else.
 const dir = path.join(__dirname, "..", "circuits");
-const circuits = ["poseidon_dispatch.circom", "eddsa_dispatch.circom"];
+const circuits = ["poseidon_dispatch.circom", "eddsa_dispatch.circom", "idUtils_cutState.circom"];
 const unsupported = ["vesta", "pallas", "grumpkin", "goldilocks", "secq256r1"];
 
 async function compileError(circuit: string, prime: string): Promise<string | undefined> {

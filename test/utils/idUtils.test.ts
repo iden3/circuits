@@ -8,8 +8,9 @@ export {};
 const P_BN128 = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 const MASK_216 = (1n << 216n) - 1n;
 
-// cutState keeps state bits 40..253 in a 216-bit window (two zero top bits).
-const expectedCut = (s: bigint) => ((s >> 40n) & ((1n << 214n) - 1n)).toString();
+// genesis is the top 27 bytes of the 32-byte little-endian state container,
+// i.e. floor(state / 2^40) — the rule go-iden3-core and js-iden3-core both use.
+const genesisOf = (s: bigint) => (s >> 40n).toString();
 
 const circuitsDir = path.join(__dirname, "..", "circuits");
 
@@ -33,29 +34,36 @@ describe("idUtils: cutState, TakeNBits, query comparators", function () {
         P_BN128 - 1n,
     ];
 
-    it("cutState produces the same 216-bit output on bn128 and bls12381 for a state below 2^254", async () => {
+    it("cutState derives genesis as state >> 40 on both curves below 2^254", async () => {
         for (const s of belowStates) {
             expect(s < (1n << 254n)).to.equal(true);
             const wn = await cutBn.calculateWitness({ in: s.toString() });
             await cutBn.checkConstraints(wn);
-            await cutBn.assertOut(wn, { out: expectedCut(s) });
+            await cutBn.assertOut(wn, { out: genesisOf(s) });
             const wb = await cutBls.calculateWitness({ in: s.toString() });
             await cutBls.checkConstraints(wb);
-            await cutBls.assertOut(wb, { out: expectedCut(s) });
+            await cutBls.assertOut(wb, { out: genesisOf(s) });
         }
     });
 
-    it("cutState rejects a state with bit 254 set on bls12381", async () => {
-        for (const s of [1n << 254n, (1n << 254n) + 1n, (1n << 254n) + (1n << 253n)]) {
-            let threw = false;
-            try {
-                await cutBls.calculateWitness({ in: s.toString() });
-            } catch (e: any) {
-                threw = true;
-                expect(String(e.message || e)).to.match(/Assert Failed/);
-            }
-            expect(threw, `state ${s} should be rejected`).to.equal(true);
+    const R_BLS = 52435875175126190479447740508185965837690552500527637822603658699938581184513n;
+
+    it("cutState derives genesis as state >> 40 on bls12381 for a state with bit 254 set", async () => {
+        for (const s of [1n << 254n, (1n << 254n) + 1n, (1n << 254n) + (1n << 253n), R_BLS - 1n]) {
+            expect(s >> 40n >= 1n << 214n, `state ${s} must need more than 214 bits`).to.equal(true);
+            expect(s >> 40n < 1n << 216n, `genesis of ${s} must fit the window`).to.equal(true);
+            const w = await cutBls.calculateWitness({ in: s.toString() });
+            await cutBls.checkConstraints(w);
+            await cutBls.assertOut(w, { out: genesisOf(s) });
         }
+    });
+
+    it("cutState reproduces the genesis of a Go-generated identifier on bn128", async () => {
+        const v = require("../../testvectorgen/auth/testdata/userID_genesis.json");
+        const genesisFromId = (BigInt(v.inputs.genesisID) >> 16n) & ((1n << 216n) - 1n);
+        const w = await cutBn.calculateWitness({ in: BigInt(v.inputs.state).toString() });
+        await cutBn.checkConstraints(w);
+        await cutBn.assertOut(w, { out: genesisFromId.toString() });
     });
 
     it("TakeNBits(216) agrees across primes below 2^254", async () => {
