@@ -85,8 +85,10 @@ rejected at compile time by `fieldIsSupported()`.
 
 ## End-to-end example: proving `authV3`
 
-The whole path from a clean checkout to a verified proof, on either curve. `authV3` is the
-example; other circuits differ only in how their input is produced.
+The whole path from a clean checkout to a verified proof, on either curve. Circuits differ
+only in how their input is produced; `credentialAtomicQueryV3OnChain` follows in the next
+section. BN254 builds land in `build/<circuit>/`, BLS12-381 builds in
+`build/bls12-381/<circuit>/`.
 
 ### On BN254
 
@@ -140,6 +142,96 @@ worth re-running after any change to the host modules:
 ```bash
 node test/host/genAuthV3Input.js bn128 /tmp/gen.json
 diff <(jq -S . /tmp/gen.json) <(jq -S '.inputs' testvectorgen/auth/testdata/userID_genesis.json)
+```
+
+## End-to-end example: proving `credentialAtomicQueryV3OnChain`
+
+Same shape as `authV3`, with two wrinkles. Two parameterizations of this circuit are
+committed, and they differ only in merkle-tree depths:
+
+| circuit | issuerLevels | claimLevels | maxValueArraySize | idOwnershipLevels | onChainLevels |
+|---|---|---|---|---|---|
+| `credentialAtomicQueryV3OnChain` | 40 | 32 | 64 | 40 | 64 |
+| `credentialAtomicQueryV3OnChain-16-16-64-16-32` | 16 | 16 | 64 | 16 | 32 |
+
+One semantic vector therefore serves both. Generate it at the larger depths, then truncate
+the sibling arrays for the smaller circuit. That is only valid when every dropped sibling
+is zero, which holds for these shallow test trees but is not guaranteed in general, so
+truncate with a filter that checks rather than by slicing blindly:
+
+```bash
+TRUNCATE='
+  {authClaimIncMtp:16, authClaimNonRevMtp:16, issuerClaimMtp:16, issuerClaimNonRevMtp:16,
+   issuerAuthClaimMtp:16, issuerAuthClaimNonRevMtp:16, claimPathMtp:16, gistMtp:32} as $keep
+  | reduce ($keep|to_entries[]) as $e (.;
+      if ([.[$e.key][$e.value:][] | select(. != "0")] | length) != 0
+      then error("non-zero sibling beyond level \($e.value) in \($e.key)")
+      else .[$e.key] = .[$e.key][:$e.value] end)'
+```
+
+A correct pair of inputs yields identical public signals from both circuits. That equality
+is the check that the truncation lost nothing.
+
+### On BN254
+
+```bash
+npm ci
+cd testvectorgen && go test ./... && cd ..
+
+./compile-circuit.sh circuits/credentialAtomicQueryV3OnChain.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/credentialAtomicQueryV3OnChain-16-16-64-16-32.circom ./powersOfTau28_hez_final_18.ptau
+
+jq '.inputs' testvectorgen/credentials/onchain/v3/testdata/sig/claimNonMerklized.json \
+  > build/credentialAtomicQueryV3OnChain/input.json
+jq "$TRUNCATE" build/credentialAtomicQueryV3OnChain/input.json \
+  > build/credentialAtomicQueryV3OnChain-16-16-64-16-32/input.json
+
+./generate.sh credentialAtomicQueryV3OnChain
+./generate.sh credentialAtomicQueryV3OnChain-16-16-64-16-32
+diff build/credentialAtomicQueryV3OnChain/public.json \
+     build/credentialAtomicQueryV3OnChain-16-16-64-16-32/public.json
+```
+
+Most fixtures under `testvectorgen/credentials/onchain/v3/testdata/` work as a source,
+but not all: a few are built to fail the circuit on purpose, such as
+`revoked_claim_with_revocation_check.json`. `sig/claimNonMerklized.json` is used here
+because the host generator below covers that same scenario.
+
+### On BLS12-381
+
+`test/host/genV3OnChainInput.js` replaces the Go fixture. It covers one scenario, the
+`sig` proof type with a non-merklized claim and BJJ auth enabled, which is the vector
+`Test_ClaimNonMerklized` writes:
+
+```bash
+npm ci
+mkdir -p build/bls12-381
+cd build/bls12-381
+../../compile-circuit.sh ../../circuits/credentialAtomicQueryV3OnChain.circom \
+    ../../pot18_bls12381_final.ptau bls12381
+../../compile-circuit.sh ../../circuits/credentialAtomicQueryV3OnChain-16-16-64-16-32.circom \
+    ../../pot18_bls12381_final.ptau bls12381
+mv build/credentialAtomicQueryV3OnChain build/credentialAtomicQueryV3OnChain-16-16-64-16-32 .
+rmdir build
+cd ../..
+
+node test/host/genV3OnChainInput.js bls12381 \
+  build/bls12-381/credentialAtomicQueryV3OnChain/input.json
+jq "$TRUNCATE" build/bls12-381/credentialAtomicQueryV3OnChain/input.json \
+  > build/bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32/input.json
+
+./generate.sh bls12-381/credentialAtomicQueryV3OnChain
+./generate.sh bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32
+```
+
+As with `authV3`, the same generator emits BN254 inputs, and on that curve its output is
+byte-identical to the Go fixture across all 69 signals. Re-run that check after any change
+to the host modules:
+
+```bash
+node test/host/genV3OnChainInput.js bn128 /tmp/v3.json
+diff <(jq -S . /tmp/v3.json) \
+     <(jq -S '.inputs' testvectorgen/credentials/onchain/v3/testdata/sig/claimNonMerklized.json)
 ```
 
 ## Work with `s3_util.js` script
