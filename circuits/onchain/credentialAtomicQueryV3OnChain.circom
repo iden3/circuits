@@ -2,7 +2,7 @@ pragma circom 2.1.1;
 include "../../node_modules/circomlib/circuits/mux1.circom";
 include "../../node_modules/circomlib/circuits/bitify.circom";
 include "../../node_modules/circomlib/circuits/comparators.circom";
-include "../../node_modules/circomlib/circuits/poseidon.circom";
+include "../lib/utils/poseidon.circom";
 include "../lib/query/comparators.circom";
 include "../auth/authV3.circom";
 include "../lib/query/query.circom";

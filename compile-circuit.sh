@@ -19,7 +19,7 @@ compile_and_ts() {
     cp "$CIRCUIT_PATH" circuit.circom
 
     set -x
-    time circom --inspect --r1cs --wasm --c --sym "$CIRCUIT_PATH"
+    time circom --inspect --r1cs --wasm --c --sym --prime "$PRIME" "$CIRCUIT_PATH"
     mv "${CIRCUIT}.r1cs" circuit.r1cs
     mv "${CIRCUIT}_js/${CIRCUIT}.wasm" circuit.wasm
     mv "${CIRCUIT}.sym" circuit.sym
@@ -48,10 +48,13 @@ compile_and_ts() {
     set +x
 }
 
-if [ "$#" -ne 2 ]
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]
 then
-    echo "Usage:   $0 CIRCUIT_PATH $1 PTAU_PATH">&2
+    echo "Usage:   $0 CIRCUIT_PATH PTAU_PATH [PRIME]" >&2
+    echo "PRIME is passed to circom --prime; it defaults to bn128." >&2
+    echo "The PTAU file must be for the same curve as PRIME." >&2
     echo "Example: ./compile-circuit.sh example.circom powersOfTau28_hez_final_15.ptau" >&2
+    echo "Example: ./compile-circuit.sh example.circom pot18_bls12381_final.ptau bls12381" >&2
     exit 1
 fi
 
@@ -59,6 +62,7 @@ set -u
 
 CIRCUIT="$(pwd)/$1"
 PTAU="$(pwd)/$2"
+PRIME="${3:-bn128}"
 
 # npm ci
 mkdir -p build

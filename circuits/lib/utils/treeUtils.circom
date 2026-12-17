@@ -2,8 +2,8 @@ pragma circom 2.1.1;
 
 include "../../../node_modules/circomlib/circuits/bitify.circom";
 include "../../../node_modules/circomlib/circuits/comparators.circom";
-include "../../../node_modules/circomlib/circuits/eddsaposeidon.circom";
-include "../../../node_modules/circomlib/circuits/smt/smtverifier.circom";
+include "./eddsaposeidon.circom";
+include "../smt/smtverifier.circom";
 include "../../../node_modules/circomlib/circuits/mux3.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";
 include "claimUtils.circom";
