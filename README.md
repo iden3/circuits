@@ -27,7 +27,8 @@ and `circuits/lib/smt/*` are vendored from circomlib under upstream's own templa
 curve-bound constants dispatched at compile time. When bumping circomlib, re-vendor them and re-run
 `./scripts/check-r1cs-identity.sh`; no file under `circuits/` may include circomlib's copy (CI enforces it).
 
-The identifier layout is resolved: `./generate.sh` works on either curve given a matching ptau.
+The identifier layout is resolved: `./generate.sh` works on either curve given a matching
+ptau. See "End-to-end example: proving `authV3`" below for the full sequence.
 
 # Running the tests
 
@@ -73,10 +74,71 @@ Examples:
 
 **Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
 witnesses and verifies Groth16 proofs (demonstrated for `authV3` and
-`credentialAtomicQueryV3OnChain`; measured by hand, not re-run in CI), but has no
-host-side tooling: `go-iden3-core` and `@iden3/js-iden3-core` gate identifier derivation
-behind a BN254 field bound, so BLS12-381 inputs must be produced by hand. Any other prime
-is rejected at compile time by `fieldIsSupported()`.
+`credentialAtomicQueryV3OnChain`; measured by hand, not re-run in CI). Host-side input
+tooling exists for `authV3` only, as `test/host/genAuthV3Input.js`; inputs for other
+circuits on `bls12381` must still be produced by hand. `go-iden3-core` and
+`@iden3/js-iden3-core` both still gate identifier derivation behind a BN254 field bound,
+which that file works around locally rather than fixing upstream. Any other prime is
+rejected at compile time by `fieldIsSupported()`.
+
+## End-to-end example: proving `authV3`
+
+The whole path from a clean checkout to a verified proof, on either curve. `authV3` is the
+example; other circuits differ only in how their input is produced.
+
+### On BN254
+
+The Go test-vector generator produces the inputs. The `.inputs` object of any fixture is a
+valid `input.json`:
+
+```bash
+npm ci
+cd testvectorgen && go test ./... && cd ..     # writes the git-ignored fixtures
+
+./compile-circuit.sh circuits/authV3.circom ./powersOfTau28_hez_final_18.ptau
+jq '.inputs' testvectorgen/auth/testdata/userID_genesis.json > build/authV3/input.json
+./generate.sh authV3
+```
+
+`generate.sh` runs `snarkjs groth16 fullprove` and then verifies the proof it produced. The
+three public signals land in `build/authV3/public.json` and should equal the fixture's
+`expOut`:
+
+```bash
+cat build/authV3/public.json
+jq -c '.expOut' testvectorgen/auth/testdata/userID_genesis.json
+```
+
+### On BLS12-381
+
+The Go generator cannot produce BLS12-381 vectors, because `go-iden3-crypto`'s Poseidon is
+BN254-only. `test/host/genAuthV3Input.js` does it instead, built on the curve-parameterised
+host modules in `test/host/`:
+
+```bash
+npm ci
+mkdir -p build/bls12-381
+cd build/bls12-381
+../../compile-circuit.sh ../../circuits/authV3.circom ../../pot18_bls12381_final.ptau bls12381
+mv build/authV3 ./authV3 && rmdir build        # see note below
+cd ../..
+
+node test/host/genAuthV3Input.js bls12381 build/bls12-381/authV3/input.json
+./generate.sh bls12-381/authV3
+```
+
+Compile from a sub-directory and move the result, as above. `compile-circuit.sh` names its
+output directory after the circuit basename, so compiling from the repository root would
+overwrite the BN254 `build/authV3`.
+
+The same generator also emits BN254 inputs, and on that curve its output is byte-identical
+to the Go fixture. That match is what makes its BLS12-381 output trustworthy, so it is
+worth re-running after any change to the host modules:
+
+```bash
+node test/host/genAuthV3Input.js bn128 /tmp/gen.json
+diff <(jq -S . /tmp/gen.json) <(jq -S '.inputs' testvectorgen/auth/testdata/userID_genesis.json)
+```
 
 ## Work with `s3_util.js` script
 

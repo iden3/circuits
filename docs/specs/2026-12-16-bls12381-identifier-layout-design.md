@@ -180,26 +180,47 @@ removes the restriction entirely instead of managing it.
 Approach A is implemented and covered by committed tests
 (`test/utils/idUtils.test.ts`, `test/utils/idUtils_genesisRoundTrip.test.ts`). The first
 two rows below are BN254 R1CS hashes that `./scripts/check-r1cs-identity.sh` still
-reproduces. The third row is a one-off BLS12-381 witness measurement; the committed tests
-cover it only indirectly, through the round-trip test.
+reproduces. The last two are BLS12-381 measurements. The committed tests cover them only
+indirectly, through the round-trip test, but the `authV3` row is reproducible end to end
+with the committed generator (see below).
 
 | Check | Result |
 |---|---|
 | `authV3` BN254 R1CS, before vs after | `25af0cfd40e8d20b` → `25af0cfd40e8d20b` — identical |
 | `stateTransitionV3` BN254 R1CS, before vs after | `0affdda5c03e21e2` → `0affdda5c03e21e2` — identical |
 | `credentialAtomicQueryV3OnChain` on BLS12-381, state with bit 254 set | witness correct, all 225,751 constraints satisfied |
+| `authV3` on BLS12-381, 255-bit state | Groth16 proof verifies; `userID`, `challenge` and `gistRoot` match the input |
 
 Before the change the same input fails the phase-1 assert in `cutState`.
 
 ### Independent evidence the rest of the stack is ready
 
-A throwaway generator built on the phase-2 host modules reproduced the Go-generated
-reference vectors **field for field** on BN254 — 21/21 for `authV3`
+A generator built on the phase-2 host modules reproduced the Go-generated reference
+vectors **field for field** on BN254 — 21/21 for `authV3`
 (`testvectorgen/auth/testdata/userID_genesis.json`) and 69/69 for
 `credentialAtomicQueryV3OnChain`
 (`testvectorgen/credentials/onchain/v3/testdata/sig/less_than_eq_operator.json`) — and
 its BLS12-381 output then produced verifying Groth16 proofs for both circuits, with
-public signals matching the inputs. The identifier layout is resolved; only the item 4 tooling decision below remains.
+public signals matching the inputs.
+
+The `authV3` half of that generator is now committed as `test/host/genAuthV3Input.js`, so
+both halves of that claim are reproducible rather than taken on trust:
+
+```
+node test/host/genAuthV3Input.js bn128 /tmp/gen.json
+diff <(jq -S . /tmp/gen.json) <(jq -S '.inputs' testvectorgen/auth/testdata/userID_genesis.json)
+mkdir -p build/bls12-381
+(cd build/bls12-381 && ../../compile-circuit.sh ../../circuits/authV3.circom \
+    ../../pot18_bls12381_final.ptau bls12381 && mv build/authV3 ./authV3 && rmdir build)
+node test/host/genAuthV3Input.js bls12381 build/bls12-381/authV3/input.json
+./generate.sh bls12-381/authV3
+```
+
+The `mv` is needed because `compile_and_ts` names its output directory after the circuit
+basename, so a plain run would overwrite the BN254 `build/authV3`.
+
+The `credentialAtomicQueryV3OnChain` generator stays throwaway. The identifier layout is
+resolved.
 
 ## What is left to the builder
 
@@ -210,9 +231,11 @@ public signals matching the inputs. The identifier layout is resolved; only the 
    Done (`test/utils/idUtils.test.ts`, `test/utils/idUtils_genesisRoundTrip.test.ts`).
 3. ~~Run `./scripts/check-r1cs-identity.sh`; it must stay at `identical=11`.~~ Done:
    `identical=11 diverged/one-sided=0 skipped=1 of 12 targets`.
-4. Open: decide whether the test-vector generator becomes a committed tool or stays throwaway —
-   tracked separately from this decision, and the natural home for the curve-aware field
-   bound described under "Off-circuit".
+4. Settled for `authV3`: its generator is committed as `test/host/genAuthV3Input.js`,
+   with `@iden3/js-iden3-core` added as a devDependency. The
+   `credentialAtomicQueryV3OnChain` generator stays throwaway. That file is **not** the
+   home of the curve-aware field bound described under "Off-circuit" — it works around
+   that bound locally instead (see "Consumers" below), which leaves the upstream fix open.
 
 ## Consumers of the genesis derivation
 
@@ -229,9 +252,15 @@ derivation itself carries over to a 255-bit field untouched. The circuit is the 
 place where the width is hard-coded, which is what approach A corrects.
 
 Both are also gated by the same BN254 bound and will reject a BLS12-381 state above `Q`
-with a data-overflow error. That is a clean failure rather than a wrong identifier, but it
-means **no host-side tool can emit a BLS12-381 identifier until that bound is
-curve-aware** — one change, mirrored in two codebases, and in neither case a redesign.
+with a data-overflow error. That is a clean failure rather than a wrong identifier.
+
+That bound is still BN254-only in both libraries. `test/host/genAuthV3Input.js` emits
+BLS12-381 identifiers regardless, by bypassing the bound at exactly the two call sites
+that enforce it — `ElemBytes.fromInt` for the state, and `setSlotBytes` for the claim
+slots that hold Jubjub coordinates — while still taking the 27-byte window, the checksum
+and the whole claim layout from `@iden3/js-iden3-core`. That is good enough for test
+vectors and is not a substitute for the upstream change, which remains one change,
+mirrored in two codebases, and in neither case a redesign.
 
 `ProfileID` needs nothing. It takes the **low** 216 bits of `Poseidon(id, nonce)` —
 `firstNBytes` in Go, `toLittleEndian(int, 27)` in JS, `TakeNBits(27*8)` in the circuit —
