@@ -75,10 +75,12 @@ Examples:
 **Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
 witnesses and verifies Groth16 proofs (demonstrated for `authV3` and
 `credentialAtomicQueryV3OnChain`; measured by hand, not re-run in CI). Host-side input
-tooling exists for `authV3` only, as `test/host/genAuthV3Input.js`; inputs for other
-circuits on `bls12381` must still be produced by hand. `go-iden3-core` and
+tooling exists for `authV3` (`test/host/genAuthV3Input.js`) and for
+`credentialAtomicQueryV3OnChain` (`test/host/genV3OnChainInput.js`, one scenario: `sig`
+proof, non-merklized claim); inputs for other circuits on `bls12381` must still be
+produced by hand. `go-iden3-core` and
 `@iden3/js-iden3-core` both still gate identifier derivation behind a BN254 field bound,
-which that file works around locally rather than fixing upstream. Any other prime is
+which `test/host/identity.js` works around locally rather than fixing upstream. Any other prime is
 rejected at compile time by `fieldIsSupported()`.
 
 ## End-to-end example: proving `authV3`
