@@ -85,6 +85,8 @@ type Query struct {
 }
 
 func generate(t *testing.T, desc string, fileName string, queries []Query) {
+	curve := utils.RequireBN254(t)
+
 	var err error
 
 	isJSONLD := true
@@ -92,7 +94,7 @@ func generate(t *testing.T, desc string, fileName string, queries []Query) {
 
 	linkNonce := "1"
 
-	user := utils.NewIdentity(t, userPK)
+	user := utils.NewIdentity(t, curve, userPK)
 	subjectID := user.ID
 
 	var claim *core.Claim
@@ -133,7 +135,7 @@ func generate(t *testing.T, desc string, fileName string, queries []Query) {
 		if isZeroSubjClaim {
 			subjValue = big.NewInt(0)
 		}
-		claim = utils.DefaultUserClaim(t, subjectID, subjValue)
+		claim = utils.DefaultUserClaim(t, curve, subjectID, subjValue)
 		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"

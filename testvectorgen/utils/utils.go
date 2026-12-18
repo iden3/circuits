@@ -14,13 +14,13 @@ import (
 	"time"
 
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/babyjub"
-	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/iden3/go-merkletree-sql/v2"
 	"github.com/iden3/go-schema-processor/v2/loaders"
 	"github.com/iden3/go-schema-processor/v2/merklize"
 )
 
+// DefaultJSONUserClaim and DefaultJSONNormalUserClaim are BN254 only:
+// go-schema-processor merklizes with the BN254 Poseidon.
 func DefaultJSONUserClaim(t testing.TB, subject core.ID) (*merklize.Merklizer, *core.Claim) {
 	opts := loaders.WithEmbeddedDocumentBytes(w3cSchemaURL, w3cSchemaBody)
 	memoryCacheEngine, err := loaders.NewMemoryCacheEngine(opts)
@@ -100,12 +100,12 @@ func DefaultJSONNormalUserClaim(t testing.TB, subject core.ID) (*merklize.Merkli
 }
 
 
-func DefaultUserClaim(t testing.TB, subject core.ID, subjValue *big.Int) *core.Claim {
+func DefaultUserClaim(t testing.TB, curve Curve, subject core.ID, subjValue *big.Int) *core.Claim {
 	value := big.NewInt(10)
 	if subjValue != nil {
 		value = subjValue
 	}
-	dataSlotA, err := core.NewElemBytesFromInt(value)
+	dataSlotA, err := curve.Core.NewElemBytesFromInt(value)
 	if err != nil {
 		t.Fatalf("failed get NewElemBytesFromInt %v", err)
 	}
@@ -132,8 +132,8 @@ func DefaultUserClaim(t testing.TB, subject core.ID, subjValue *big.Int) *core.C
 
 }
 
-func GenerateNewStateCommitmentClaim(t testing.TB, secret *big.Int) *core.Claim {
-	dataSlotA, err := core.NewElemBytesFromInt(secret)
+func GenerateNewStateCommitmentClaim(t testing.TB, curve Curve, secret *big.Int) *core.Claim {
+	dataSlotA, err := curve.Core.NewElemBytesFromInt(secret)
 	if err != nil {
 		t.Fatalf("failed get NewElemBytesFromInt %v", err)
 	}
@@ -157,16 +157,6 @@ func PrepareProof(proof *merkletree.Proof, levels int) ([]string, NodeAuxValue) 
 	return PrepareSiblingsStr(proof.AllSiblings(), levels), getNodeAuxValue(proof)
 }
 
-func ExtractPubXY(privKHex string) (key *babyjub.PrivateKey, x, y *big.Int) {
-	// Extract pubKey
-	var k babyjub.PrivateKey
-	if _, err := hex.Decode(k[:], []byte(privKHex)); err != nil {
-		panic(err)
-	}
-	pk := k.Public()
-	return &k, pk.X, pk.Y
-}
-
 func HashToStr(siblings []*merkletree.Hash) []string {
 	siblingsStr := make([]string, len(siblings))
 	for i, sibling := range siblings {
@@ -183,13 +173,13 @@ func PrepareStrArray(siblings []string, levels int) []string {
 	return siblings
 }
 
-func IDFromState(state *big.Int) (*core.ID, error) {
+func IDFromState(curve Curve, state *big.Int) (*core.ID, error) {
 	typ, err := core.BuildDIDType(core.DIDMethodIden3, core.Polygon, core.Mumbai)
 	if err != nil {
 		return nil, err
 	}
 	// create new identity
-	return core.NewIDFromIdenState(typ, state)
+	return curve.Core.NewIDFromIdenState(typ, state)
 }
 
 func PrepareSiblingsStr(siblings []*merkletree.Hash, levels int) []string {
@@ -201,36 +191,43 @@ func PrepareSiblingsStr(siblings []*merkletree.Hash, levels int) []string {
 	return HashToStr(siblings)
 }
 
-func NewAuthClaim(t testing.TB, privKHex string) (auth *core.Claim, key *babyjub.PrivateKey) {
-	// extract pubKey
-	key, X, Y := ExtractPubXY(privKHex)
+func NewAuthClaim(t testing.TB, curve Curve, privKHex string) *core.Claim {
+	X, Y := curve.PubXY(privKHex)
 
 	// create auth claim
-	authClaim, err := AuthClaimFromPubKey(X, Y)
+	authClaim, err := AuthClaimFromPubKey(curve, X, Y)
 	if err != nil {
 		t.Fatalf("can't create auth claim from pub key %v", err)
 	}
-	return authClaim, key
+	return authClaim
 }
 
-func AuthClaimFromPubKey(X, Y *big.Int) (*core.Claim, error) {
+func AuthClaimFromPubKey(curve Curve, X, Y *big.Int) (*core.Claim, error) {
 
 	// NOTE: We take nonce as hash of public key to make it random
 	// We don't use random number here because this test vectors will be used for tests
 	// and have randomization inside tests is usually a bad idea
-	revNonce, err := poseidon.Hash([]*big.Int{X})
+	revNonce, err := curve.Hash([]*big.Int{X})
 	if err != nil {
 		return nil, err
 	}
 
-	return core.NewClaim(core.AuthSchemaHash,
-		core.WithIndexDataInts(X, Y),
+	// The WithIndexDataInts option bounds the slots by the BN254 field, which
+	// rejects Jubjub coordinates that are valid in the BLS12-381 field.
+	claim, err := core.NewClaim(core.AuthSchemaHash,
 		core.WithRevocationNonce(revNonce.Uint64()))
+	if err != nil {
+		return nil, err
+	}
+	if err := curve.Core.SetIndexDataInts(claim, X, Y); err != nil {
+		return nil, err
+	}
+	return claim, nil
 }
 
 func SaveTestVector(t *testing.T, fileName string, data string) {
 	t.Helper()
-	dir := "testdata"
+	dir := selected.testdataDir()
 
 	fullFilePath := path.Join(dir, fileName+".json")
 	directoryPath := filepath.Dir(fullFilePath)
@@ -264,7 +261,7 @@ func FromStringArrayToBigIntArray(values []string) []*big.Int {
 }
 
 // PoseidonHashValue returns the solidity and circom implementation of poseidon hash
-func PoseidonHashValue(values []*big.Int) (*big.Int, error) {
+func PoseidonHashValue(curve Curve, values []*big.Int) (*big.Int, error) {
 
 	if values == nil {
 		return nil, fmt.Errorf("values not provided")
@@ -285,7 +282,7 @@ func PoseidonHashValue(values []*big.Int) (*big.Int, error) {
 	l := len(values)
 	hashFnBatchSize := 6
 	// first iteration to get the first hash  (6 elements)
-	fullHash, err := poseidon.Hash([]*big.Int{
+	fullHash, err := curve.Hash([]*big.Int{
 		getValueByIndex(values, 0, l),
 		getValueByIndex(values, 1, l),
 		getValueByIndex(values, 2, l),
@@ -307,7 +304,7 @@ func PoseidonHashValue(values []*big.Int) (*big.Int, error) {
 
 	for i := 0; i < iterationCount; i++ {
 		elemIdx := i*BatchSize + hashFnBatchSize
-		fullHash, err = poseidon.Hash([]*big.Int{
+		fullHash, err = curve.Hash([]*big.Int{
 			fullHash,
 			getValueByIndex(values, elemIdx, l),
 			getValueByIndex(values, elemIdx+1, l),
@@ -324,7 +321,7 @@ func PoseidonHashValue(values []*big.Int) (*big.Int, error) {
 }
 
 // CalculateLinkID returns linkID calculated from linkNonce and claim
-func CalculateLinkID(linkNonce string, claim *core.Claim) (string, error) {
+func CalculateLinkID(curve Curve, linkNonce string, claim *core.Claim) (string, error) {
 	if linkNonce == "0" {
 		return "0", nil
 	}
@@ -335,17 +332,17 @@ func CalculateLinkID(linkNonce string, claim *core.Claim) (string, error) {
 		return "", fmt.Errorf("invalid linkNonce value: '%s'", linkNonce)
 	}
 
-	hi, hv, err := claim.HiHv()
+	hi, hv, err := curve.Core.HiHv(claim)
 	if err != nil {
 		return "", err
 	}
 
-	claimHash, err := poseidon.Hash([]*big.Int{hi, hv})
+	claimHash, err := curve.Hash([]*big.Int{hi, hv})
 	if err != nil {
 		return "", err
 	}
 
-	linkID, err := poseidon.Hash([]*big.Int{claimHash, nonceInt})
+	linkID, err := curve.Hash([]*big.Int{claimHash, nonceInt})
 	if err != nil {
 		return "", err
 	}
@@ -354,7 +351,7 @@ func CalculateLinkID(linkNonce string, claim *core.Claim) (string, error) {
 }
 
 // CalculateNullify returns nullify operator
-func CalculateNullify(genesisID, claimSubjectProfileNonce, claimSchema, verifierID, nullifierSessionID *big.Int) (string, error) {
+func CalculateNullify(curve Curve, genesisID, claimSubjectProfileNonce, claimSchema, verifierID, nullifierSessionID *big.Int) (string, error) {
 	if claimSubjectProfileNonce == big.NewInt(0) {
 		return "0", nil
 	}
@@ -362,7 +359,7 @@ func CalculateNullify(genesisID, claimSubjectProfileNonce, claimSchema, verifier
 		return "0", nil
 	}
 
-	nullifier, err := poseidon.Hash([]*big.Int{genesisID, claimSubjectProfileNonce, claimSchema, verifierID, nullifierSessionID})
+	nullifier, err := curve.Hash([]*big.Int{genesisID, claimSubjectProfileNonce, claimSchema, verifierID, nullifierSessionID})
 	if err != nil {
 		return "", err
 	}

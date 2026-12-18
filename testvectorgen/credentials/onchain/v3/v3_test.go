@@ -11,8 +11,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/babyjub"
-	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/iden3/go-merkletree-sql/v2"
 	"github.com/iden3/go-merkletree-sql/v2/db/memory"
 	"github.com/iden3/go-schema-processor/v2/merklize"
@@ -303,6 +301,7 @@ func generateTestDataWithOperator(t *testing.T, desc string, isUserIDProfile, is
 }
 
 func generateJSONLDTestData(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool, fileName string, proofType ProofType) {
+	utils.RequireBN254(t)
 	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "0", fileName, utils.EQ, nil, false, 1, true, proofType, 1)
 }
 
@@ -310,6 +309,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	linkNonce, nullifierSessionID, fileName string, operator int, value *[]string, isRevoked bool, isRevocationChecked int, isJSONLD bool, testProofType ProofType,
 	isBJJAuthEnabled int) {
 	var err error
+	curve := utils.Selected()
 
 	valueInput := []string{"10"}
 	if value != nil {
@@ -319,22 +319,22 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	var user *utils.IdentityTest
 
 	if isBJJAuthEnabled == 1 {
-		user = utils.NewIdentity(t, userPK)
+		user = utils.NewIdentity(t, curve, userPK)
 	} else {
 		// generate onchain identity
-		user = utils.NewEthereumBasedIdentity(t, ethAddress)
+		user = utils.NewEthereumBasedIdentity(t, curve, ethAddress)
 	}
 	valueArraySize := len(valueInput)
 
 	valueInput = utils.PrepareStrArray(valueInput, 64)
 
-	issuer := utils.NewIdentity(t, issuerPK)
+	issuer := utils.NewIdentity(t, curve, issuerPK)
 
 	userProfileID := user.ID
 	nonce := big.NewInt(0)
 	if isUserIDProfile {
 		nonce = big.NewInt(10)
-		userProfileID, err = core.ProfileID(user.ID, nonce)
+		userProfileID, err = curve.Core.ProfileID(user.ID, nonce)
 		require.NoError(t, err)
 	}
 
@@ -342,7 +342,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	nonceSubject := big.NewInt(0)
 	if isSubjectIDProfile {
 		nonceSubject = big.NewInt(999)
-		subjectID, err = core.ProfileID(user.ID, nonceSubject)
+		subjectID, err = curve.Core.ProfileID(user.ID, nonceSubject)
 		require.NoError(t, err)
 	}
 
@@ -377,7 +377,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		merklized = "1"
 
 	} else {
-		claim = utils.DefaultUserClaim(t, subjectID, nil)
+		claim = utils.DefaultUserClaim(t, curve, subjectID, nil)
 		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
@@ -417,8 +417,8 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		issuerAuthClaimNonRevMtpAuxHv = issuerAuthClaimNodeAux.Value
 		issuerAuthClaimNonRevMtpNoAux = issuerAuthClaimNodeAux.NoAux
 
-		issuerClaimSignatureR8X = claimSig.R8.X.String()
-		issuerClaimSignatureR8Y = claimSig.R8.Y.String()
+		issuerClaimSignatureR8X = claimSig.R8X.String()
+		issuerClaimSignatureR8Y = claimSig.R8Y.String()
 		issuerClaimSignatureS = claimSig.S.String()
 
 		issuerAuthClaim = issuer.AuthClaim
@@ -467,7 +467,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 	issuerClaimNonRevMtp, issuerClaimNonRevAux := issuer.ClaimRevMTP(t, claim)
 
-	gisTree, err := merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
+	gisTree, err := curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
 	require.Nil(t, err)
 	err = gisTree.Add(context.Background(), big.NewInt(1), big.NewInt(1))
 	require.NoError(t, err)
@@ -476,7 +476,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	var challenge *big.Int
 	var authNonRevMTProof []string
 	var nodeAuxNonRev utils.NodeAuxValue
-	var sig *babyjub.Signature
+	var sig utils.Signature
 	var gistRoot *merkletree.Hash
 	var gistProof []string
 	var gistNodeAux utils.NodeAuxValue
@@ -505,13 +505,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 			Value: merkletree.HashZero.String(),
 			NoAux: "0",
 		}
-		sig = &babyjub.Signature{
-			R8: &babyjub.Point{
-				X: new(big.Int),
-				Y: new(big.Int),
-			},
-			S: new(big.Int),
-		}
+		sig = utils.Signature{R8X: new(big.Int), R8Y: new(big.Int), S: new(big.Int)}
 
 		gistRoot = &merkletree.HashZero
 		gistProof = utils.PrepareSiblingsStr(emptyArr, utils.GistLevels)
@@ -533,8 +527,8 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		UserAuthClaimNonRevMtpAuxHv:     nodeAuxNonRev.Value,
 		UserAuthClaimNonRevMtpNoAux:     nodeAuxNonRev.NoAux,
 		Challenge:                       challenge.String(),
-		ChallengeSignatureR8X:           sig.R8.X.String(),
-		ChallengeSignatureR8Y:           sig.R8.Y.String(),
+		ChallengeSignatureR8X:           sig.R8X.String(),
+		ChallengeSignatureR8Y:           sig.R8Y.String(),
 		ChallengeSignatureS:             sig.S.String(),
 		UserClaimsTreeRoot:              user.Clt.Root().BigInt().String(),
 		UserRevTreeRoot:                 user.Ret.Root().BigInt().String(),
@@ -598,12 +592,12 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		IsBJJAuthEnabled:   isBJJAuthEnabled,
 	}
 
-	valuesHash, err := utils.PoseidonHashValue(utils.FromStringArrayToBigIntArray(inputs.Value))
+	valuesHash, err := utils.PoseidonHashValue(curve, utils.FromStringArrayToBigIntArray(inputs.Value))
 	require.NoError(t, err)
 	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
 	require.True(t, ok)
 
-	linkID, err := utils.CalculateLinkID(linkNonce, claim)
+	linkID, err := utils.CalculateLinkID(curve, linkNonce, claim)
 	require.NoError(t, err)
 
 	operatorOutput := "0"
@@ -617,6 +611,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		require.True(t, ok)
 
 		nullifier, err = utils.CalculateNullify(
+			curve,
 			user.ID.BigInt(),
 			nonceSubject,
 			claimSchema,
@@ -627,7 +622,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	}
 	merklizedBigInt, ok := big.NewInt(0).SetString(merklized, 10)
 
-	firstPartQueryHash, err := poseidon.Hash([]*big.Int{
+	firstPartQueryHash, err := curve.Hash([]*big.Int{
 		claimSchemaInt,
 		big.NewInt(int64(inputs.SlotIndex)),
 		big.NewInt(int64(inputs.Operator)),
@@ -637,7 +632,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	})
 	require.NoError(t, err)
 	require.True(t, ok)
-	circuitQueryHash, err := poseidon.Hash([]*big.Int{
+	circuitQueryHash, err := curve.Hash([]*big.Int{
 		firstPartQueryHash,
 		big.NewInt(int64(valueArraySize)),
 		big.NewInt(int64(isRevocationChecked)),
@@ -691,15 +686,16 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	fileName string) {
 
 	var err error
+	curve := utils.RequireBN254(t)
 
-	user := utils.NewIdentity(t, userPK)
-	issuer := utils.NewIdentity(t, issuerPK)
+	user := utils.NewIdentity(t, curve, userPK)
+	issuer := utils.NewIdentity(t, curve, issuerPK)
 
 	userProfileID := user.ID
 	nonce := big.NewInt(0)
 	if isUserIDProfile {
 		nonce = big.NewInt(10)
-		userProfileID, err = core.ProfileID(user.ID, nonce)
+		userProfileID, err = curve.Core.ProfileID(user.ID, nonce)
 		require.NoError(t, err)
 	}
 
@@ -707,7 +703,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	nonceSubject := big.NewInt(0)
 	if isSubjectIDProfile {
 		nonceSubject = big.NewInt(999)
-		subjectID, err = core.ProfileID(user.ID, nonceSubject)
+		subjectID, err = curve.Core.ProfileID(user.ID, nonceSubject)
 		require.NoError(t, err)
 	}
 
@@ -737,7 +733,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 
 	challenge := big.NewInt(12345)
 
-	gisTree, err := merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
+	gisTree, err := curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
 	require.Nil(t, err)
 	err = gisTree.Add(context.Background(), big.NewInt(1), big.NewInt(1))
 	require.NoError(t, err)
@@ -767,8 +763,8 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 		UserAuthClaimNonRevMtpAuxHv:     nodeAuxNonRev.Value,
 		UserAuthClaimNonRevMtpNoAux:     nodeAuxNonRev.NoAux,
 		Challenge:                       challenge.String(),
-		ChallengeSignatureR8X:           sig.R8.X.String(),
-		ChallengeSignatureR8Y:           sig.R8.Y.String(),
+		ChallengeSignatureR8X:           sig.R8X.String(),
+		ChallengeSignatureR8Y:           sig.R8Y.String(),
 		ChallengeSignatureS:             sig.S.String(),
 		UserClaimsTreeRoot:              user.Clt.Root().BigInt().String(),
 		UserRevTreeRoot:                 user.Ret.Root().BigInt().String(),
@@ -790,8 +786,8 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 		IssuerClaimNonRevMtpAuxHi:       issuerClaimNonRevAux.Key,
 		IssuerClaimNonRevMtpAuxHv:       issuerClaimNonRevAux.Value,
 		IssuerClaimNonRevMtpNoAux:       issuerClaimNonRevAux.NoAux,
-		IssuerClaimSignatureR8X:         claimSig.R8.X.String(),
-		IssuerClaimSignatureR8Y:         claimSig.R8.Y.String(),
+		IssuerClaimSignatureR8X:         claimSig.R8X.String(),
+		IssuerClaimSignatureR8Y:         claimSig.R8Y.String(),
 		IssuerClaimSignatureS:           claimSig.S.String(),
 		IssuerAuthClaim:                 issuer.AuthClaim,
 		IssuerAuthClaimMtp:              issuerAuthClaimMtp,
@@ -839,12 +835,12 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 
 	issuerAuthState := issuer.State(t)
 
-	valuesHash, err := utils.PoseidonHashValue(utils.FromStringArrayToBigIntArray(inputs.Value))
+	valuesHash, err := utils.PoseidonHashValue(curve, utils.FromStringArrayToBigIntArray(inputs.Value))
 	require.NoError(t, err)
 	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
 	require.True(t, ok)
 
-	firstPartQueryHash, err := poseidon.Hash([]*big.Int{
+	firstPartQueryHash, err := curve.Hash([]*big.Int{
 		claimSchemaInt,
 		big.NewInt(int64(inputs.SlotIndex)),
 		big.NewInt(int64(inputs.Operator)),
@@ -858,7 +854,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	nullifierSessionID_, ok := big.NewInt(0).SetString(inputs.NullifierSessionID, 10)
 	require.True(t, ok)
 
-	circuitQueryHash, err := poseidon.Hash([]*big.Int{
+	circuitQueryHash, err := curve.Hash([]*big.Int{
 		firstPartQueryHash,
 		big.NewInt(int64(valueArraySize)),
 		big.NewInt(1),

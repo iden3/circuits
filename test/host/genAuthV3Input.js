@@ -3,8 +3,9 @@
 
         node test/host/genAuthV3Input.js <bn128|bls12381> <outPath>
 
-    Why it exists: testvectorgen (Go) cannot produce BLS12-381 vectors, because
-    go-iden3-crypto's Poseidon is BN254-only. This file is the transcription of
+    Why it exists: it is the independent second implementation. testvectorgen
+    (Go) now emits BLS12-381 vectors too, so the two are cross-checked against
+    each other field for field. This file is the transcription of
     testvectorgen/auth/authV3_test.go `generateAuthTestData` (genesis case) on
     top of the identity primitives in ./identity.js, which also explains the two
     BN254-bound bypasses. On bn128 its output must be identical to .inputs of

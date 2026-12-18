@@ -11,7 +11,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/babyjub"
 	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/iden3/go-merkletree-sql/v2"
 	"github.com/iden3/go-merkletree-sql/v2/db/memory"
@@ -133,17 +132,18 @@ func Test_Generate_Test_CasesV3(t *testing.T) {
 }
 
 func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, secondaryPK, desc, fileName string, isSubjectIDProfile bool, isEthBased bool) (*big.Int, *big.Int) {
+	curve := utils.RequireBN254(t)
 
 	var err error
-	primaryEntity := utils.NewIdentity(t, primaryPK)
+	primaryEntity := utils.NewIdentity(t, curve, primaryPK)
 
 	var secondaryEntity *utils.IdentityTest
 
 	if !isEthBased {
-		secondaryEntity = utils.NewIdentity(t, secondaryPK)
+		secondaryEntity = utils.NewIdentity(t, curve, secondaryPK)
 	} else {
 		// generate onchain identity
-		secondaryEntity = utils.NewEthereumBasedIdentity(t, ethAddress)
+		secondaryEntity = utils.NewEthereumBasedIdentity(t, curve, ethAddress)
 	}
 
 	isGenesis := "1"
@@ -181,7 +181,7 @@ func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, second
 		authMTProof = primaryEntity.AuthMTPStrign(t)
 
 		authNonRevMTProof, nodeAuxNonRev = primaryEntity.ClaimRevMTP(t, primaryEntity.AuthClaim)
-		primaryEntityClaim := utils.DefaultUserClaim(t, primaryEntity.ID, nil)
+		primaryEntityClaim := utils.DefaultUserClaim(t, curve, primaryEntity.ID, nil)
 		primaryEntity.AddClaim(t, primaryEntityClaim)
 	}
 
@@ -210,8 +210,8 @@ func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, second
 		IsOldStateGenesis:       isGenesis,
 		NewUserState:            primaryEntity.State(t).String(),
 		OldUserState:            oldState.String(),
-		SignatureR8X:            sig.R8.X.String(),
-		SignatureR8Y:            sig.R8.Y.String(),
+		SignatureR8X:            sig.R8X.String(),
+		SignatureR8Y:            sig.R8Y.String(),
 		SignatureS:              sig.S.String(),
 		UserID:                  primaryEntity.ID.BigInt().String(),
 		NewAuthClaimMtp:         newAuthMTProof,
@@ -240,6 +240,7 @@ func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, second
 }
 
 func generateData(t *testing.T, desc string, gistData []*gistData, userFirstState bool, userSecondState bool, issuetGenesisState bool, issuerSecondState bool, fileName string, testProofType verifiable.ProofType, isBJJAuthEnabled int) {
+	curve := utils.RequireBN254(t)
 
 	var linkNonce = "18"
 	var nullifierSessionID string = "1234569"
@@ -256,13 +257,13 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 	var user *utils.IdentityTest
 
 	if isBJJAuthEnabled == 1 {
-		user = utils.NewIdentity(t, UserPK)
+		user = utils.NewIdentity(t, curve, UserPK)
 	} else {
 		// generate onchain identity
-		user = utils.NewEthereumBasedIdentity(t, ethAddress)
+		user = utils.NewEthereumBasedIdentity(t, curve, ethAddress)
 		nullifierSessionID = "0"
 	}
-	issuer := utils.NewIdentity(t, IssuerPK)
+	issuer := utils.NewIdentity(t, curve, IssuerPK)
 
 	userProfileID := user.ID
 	nonce := big.NewInt(0)
@@ -309,7 +310,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		merklized = "1"
 
 	} else {
-		claim = utils.DefaultUserClaim(t, subjectID, nil)
+		claim = utils.DefaultUserClaim(t, curve, subjectID, nil)
 		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
@@ -326,7 +327,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		user.AddClaim(t, claim1)
 
 		if userSecondState {
-			claim2 := utils.DefaultUserClaim(t, user.ID, nil)
+			claim2 := utils.DefaultUserClaim(t, curve, user.ID, nil)
 			user.AddClaim(t, claim2)
 		}
 	}
@@ -369,7 +370,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 
 	// add another claim to issuer if it is a second state
 	if issuerSecondState {
-		primaryEntityClaim := utils.DefaultUserClaim(t, issuer.ID, nil)
+		primaryEntityClaim := utils.DefaultUserClaim(t, curve, issuer.ID, nil)
 		issuer.AddClaim(t, primaryEntityClaim)
 	}
 
@@ -385,8 +386,8 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		// Sig claim
 		claimSig := issuer.SignClaim(t, claim)
 
-		issuerClaimSignatureR8X = claimSig.R8.X.String()
-		issuerClaimSignatureR8Y = claimSig.R8.Y.String()
+		issuerClaimSignatureR8X = claimSig.R8X.String()
+		issuerClaimSignatureR8Y = claimSig.R8Y.String()
 		issuerClaimSignatureS = claimSig.S.String()
 
 		issuerAuthClaim = issuer.AuthClaim
@@ -429,7 +430,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 	var challenge *big.Int
 	var userAuthNonRevMTProof []string
 	var userNodeAuxNonRev utils.NodeAuxValue
-	var sig *babyjub.Signature
+	var sig utils.Signature
 	var gistRoot *merkletree.Hash
 	var gistProof []string
 	var gistNodeAux utils.NodeAuxValue
@@ -457,13 +458,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 			Value: merkletree.HashZero.String(),
 			NoAux: "0",
 		}
-		sig = &babyjub.Signature{
-			R8: &babyjub.Point{
-				X: new(big.Int),
-				Y: new(big.Int),
-			},
-			S: new(big.Int),
-		}
+		sig = utils.Signature{R8X: new(big.Int), R8Y: new(big.Int), S: new(big.Int)}
 
 		gistRoot = &merkletree.HashZero
 		gistProof = utils.PrepareSiblingsStr(emptyArr, utils.GistLevels)
@@ -489,8 +484,8 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		UserAuthClaimNonRevMtpAuxHv:     userNodeAuxNonRev.Value,
 		UserAuthClaimNonRevMtpNoAux:     userNodeAuxNonRev.NoAux,
 		Challenge:                       challenge.String(),
-		ChallengeSignatureR8X:           sig.R8.X.String(),
-		ChallengeSignatureR8Y:           sig.R8.Y.String(),
+		ChallengeSignatureR8X:           sig.R8X.String(),
+		ChallengeSignatureR8Y:           sig.R8Y.String(),
 		ChallengeSignatureS:             sig.S.String(),
 		UserClaimsTreeRoot:              user.Clt.Root().BigInt().String(),
 		UserRevTreeRoot:                 user.Ret.Root().BigInt().String(),
@@ -553,12 +548,12 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		IsBJJAuthEnabled:   isBJJAuthEnabled,
 	}
 
-	valuesHash, err := utils.PoseidonHashValue(utils.FromStringArrayToBigIntArray(inputs.Value))
+	valuesHash, err := utils.PoseidonHashValue(curve, utils.FromStringArrayToBigIntArray(inputs.Value))
 	require.NoError(t, err)
 	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
 	require.True(t, ok)
 
-	linkID, err := utils.CalculateLinkID(linkNonce, claim)
+	linkID, err := utils.CalculateLinkID(curve, linkNonce, claim)
 	require.NoError(t, err)
 
 	operatorOutput := "0"
@@ -572,6 +567,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		require.True(t, ok)
 
 		nullifier, err = utils.CalculateNullify(
+			curve,
 			user.ID.BigInt(),
 			nonceSubject,
 			claimSchema,
