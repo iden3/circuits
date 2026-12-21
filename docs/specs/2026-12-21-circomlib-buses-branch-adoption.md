@@ -3,8 +3,15 @@
 **Status: adopted on `feat/bls12381`, not cleared for release.** The migration
 lives on this branch, but it changes every BN254 R1CS hash, so it must not reach
 `master` until a BN254 verifying-key rotation is planned and every zkey and
-deployed verifier is regenerated. `scripts/check-r1cs-identity.sh` fails on this
-branch by design, and that failure is the signal, not a defect to silence.
+deployed verifier is regenerated.
+
+The R1CS change is reviewed and recorded in `scripts/r1cs-baseline-bn254.txt`,
+so `scripts/check-r1cs-identity.sh` compares against those hashes rather than
+against master. That file is an approval, not a record of what master builds:
+the gate still fails on any further drift, on a circuit added or removed without
+review, and if the circomlib dependency moves away from the one the baseline was
+approved for. Regenerate it with `scripts/record-r1cs-baseline.sh` only after
+deciding a new R1CS change is intended.
 
 ## Why it was considered
 
@@ -86,7 +93,9 @@ identity would mean vendoring more of 2.0.5, not less.
    `CURVE_ID()` asserts on any prime that is not bn128 or bls12381.
 4. Delete the two CI guards that forbid including circomlib's own copies and its
    254-bit helpers. Both assert the opposite of what adoption requires.
-5. Regenerate every BN254 zkey and verifier, and redeploy.
+5. Record the new BN254 hashes with `scripts/record-r1cs-baseline.sh`, so the
+   gate guards the reviewed change instead of comparing against master.
+6. Regenerate every BN254 zkey and verifier, and redeploy.
 
 ## Reproducing the measurements
 
