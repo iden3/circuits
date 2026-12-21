@@ -3,15 +3,15 @@ module test
 go 1.18
 
 require (
-	github.com/iden3/go-iden3-core/v2 v2.1.0
+	github.com/iden3/go-iden3-core/v2 v2.4.1-0.20261221101516-154d28ee9664
 	github.com/iden3/go-iden3-crypto v0.0.16
-	github.com/iden3/go-merkletree-sql/bls12381/v2 v2.0.0
-	github.com/iden3/go-merkletree-sql/v2 v2.0.6
+	github.com/iden3/go-merkletree-sql/bls12381/v2 v2.0.0-20261221112119-e92b74bf00b3
+	github.com/iden3/go-merkletree-sql/v2 v2.0.7-0.20261221112119-e92b74bf00b3
 	github.com/iden3/go-schema-processor/v2 v2.3.3
 	github.com/stretchr/testify v1.10.0
 )
 
-require github.com/iden3/go-iden3-crypto/v2 v2.0.0
+require github.com/iden3/go-iden3-crypto/v2 v2.0.1-0.20261221100629-1904e43809ce
 
 require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
@@ -27,14 +27,3 @@ require (
 	golang.org/x/sys v0.29.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-// TEMPORARY. The BLS12-381 support lives on the local, unpublished
-// feat/bls12381 branches of these four modules. Drop these replaces, and pin
-// published versions above, once the branches are published.
-replace github.com/iden3/go-iden3-core/v2 => /home/david/dev/iden3/go-iden3-core
-
-replace github.com/iden3/go-iden3-crypto/v2 => /home/david/dev/iden3/go-iden3-crypto
-
-replace github.com/iden3/go-merkletree-sql/v2 => /home/david/dev/iden3/go-merkletree-sql
-
-replace github.com/iden3/go-merkletree-sql/bls12381/v2 => /home/david/dev/iden3/go-merkletree-sql/bls12381

@@ -7,8 +7,16 @@ github.com/ethereum/go-ethereum v1.13.15 h1:U7sSGYGo4SPjP6iNIifNoyIAiNjrmQkz6EwQ
 github.com/ethereum/go-ethereum v1.13.15/go.mod h1:TN8ZiHrdJwSe8Cb6x+p0hs5CxhJZPbqB7hHkaUXcmIU=
 github.com/holiman/uint256 v1.2.4 h1:jUc4Nk8fm9jZabQuqr2JzednajVmBpC+oiTiXZJEApU=
 github.com/holiman/uint256 v1.2.4/go.mod h1:EOMSn4q6Nyt9P6efbI3bueV4e1b3dGlUCXeiRV4ng7E=
+github.com/iden3/go-iden3-core/v2 v2.4.1-0.20261221101516-154d28ee9664 h1:2NhDgYKxcMN/84/wYQ/0B5s2l1O0Jsi/kG2714ersrA=
+github.com/iden3/go-iden3-core/v2 v2.4.1-0.20261221101516-154d28ee9664/go.mod h1:H+YAH3dkbaPtW5IEZxz2CWlkPglKeAqniJhnZRzRCOQ=
 github.com/iden3/go-iden3-crypto v0.0.16 h1:zN867xiz6HgErXVIV/6WyteGcOukE9gybYTorBMEdsk=
 github.com/iden3/go-iden3-crypto v0.0.16/go.mod h1:dLpM4vEPJ3nDHzhWFXDjzkn1qHoBeOT/3UEhXsEsP3E=
+github.com/iden3/go-iden3-crypto/v2 v2.0.1-0.20261221100629-1904e43809ce h1:KZeYpD3nE3SPg6ESBTa94SLydM0uskIk2gILGL0Ur1I=
+github.com/iden3/go-iden3-crypto/v2 v2.0.1-0.20261221100629-1904e43809ce/go.mod h1:9C3wVqOVNHd00rNZTR1tXd9pUwGTPyY7beJGmmHxUCc=
+github.com/iden3/go-merkletree-sql/bls12381/v2 v2.0.0-20261221112119-e92b74bf00b3 h1:KTrkg1A/RF4bq84wMXPu8Bf8VIjaAIfHu1l8DATjOD8=
+github.com/iden3/go-merkletree-sql/bls12381/v2 v2.0.0-20261221112119-e92b74bf00b3/go.mod h1:hZeC4DN78y02rZor8ZKBcP3ShrNKlAP2gd6VK3YKEa8=
+github.com/iden3/go-merkletree-sql/v2 v2.0.7-0.20261221112119-e92b74bf00b3 h1:PBZY8s1TOkS/Mzbh1oqZs5PkTKFXVcaVMpcNe4Z7UQ8=
+github.com/iden3/go-merkletree-sql/v2 v2.0.7-0.20261221112119-e92b74bf00b3/go.mod h1:+DNU4Nd6NfLIWa6essA55tQgoTDIS4TfTU/IcgYxjwY=
 github.com/iden3/go-schema-processor/v2 v2.3.3 h1:GfChxMZHG4miA3p/5rLIrM7TGmKu/oAAXgLloYTBHSI=
 github.com/iden3/go-schema-processor/v2 v2.3.3/go.mod h1:8y/R0iQpYhyhRQ3sL4F5Aja3+1T68M6uwGQdC4pQ4X0=
 github.com/kr/pretty v0.3.1 h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=
