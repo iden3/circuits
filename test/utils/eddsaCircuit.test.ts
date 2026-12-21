@@ -1,9 +1,5 @@
 const path = require("path");
 const tester = require("circom_tester").wasm;
-const fs = require("fs");
-const os = require("os");
-const crypto = require("crypto");
-const { execFileSync } = require("child_process");
 import { expect } from "chai";
 import * as eddsaHost from "../host/eddsa";
 import * as curves from "../host/curves";
@@ -86,29 +82,6 @@ describe("EdDSAPoseidonVerifier circuit field dispatch", function () {
 
     after(async () => {
         await terminateCurves();
-    });
-
-    // The anchor that outlives the merge: check-r1cs-identity.sh compares against
-    // the merge base, which stops containing circomlib's includes once this lands.
-    // eddsaposeidon.circom deliberately still includes circomlib's own template.
-    it("vendored EdDSAPoseidonVerifier R1CS is byte-identical to circomlib's at bn128", () => {
-        const sha = (src: string, dir: string) => {
-            execFileSync("circom", [src, "--r1cs", "--prime", "bn128", "-o", dir], { stdio: "pipe" });
-            const f = fs.readdirSync(dir).find((n: string) => n.endsWith(".r1cs"));
-            return crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex");
-        };
-        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "eddsa-r1cs-"));
-        try {
-            const a = path.join(tmp, "a");
-            const b = path.join(tmp, "b");
-            fs.mkdirSync(a);
-            fs.mkdirSync(b);
-            const vendored = sha(path.join(__dirname, "..", "circuits", "eddsaposeidon_vendored.circom"), a);
-            const circomlib = sha(path.join(__dirname, "..", "circuits", "eddsaposeidon.circom"), b);
-            expect(vendored).to.equal(circomlib);
-        } finally {
-            fs.rmSync(tmp, { recursive: true, force: true });
-        }
     });
 
     it("verifies a host signature on both curves", async () => {

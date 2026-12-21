@@ -3,7 +3,7 @@ pragma circom 2.1.1;
 include "../../../node_modules/circomlib/circuits/comparators.circom";
 include "../../../node_modules/circomlib/circuits/gates.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";
-include "./poseidon.circom";
+include "../../../node_modules/circomlib/circuits/poseidon.circom";
 
 template Nullify() {
     signal input genesisID;

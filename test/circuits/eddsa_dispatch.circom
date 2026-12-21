@@ -1,6 +1,7 @@
 pragma circom 2.1.5;
 
-include "../../circuits/lib/utils/eddsaposeidon.circom";
+include "../../node_modules/circomlib/circuits/eddsaposeidon.circom";
+include "../../node_modules/circomlib/circuits/curves.circom";
 include "../../circuits/lib/utils/babyjubjub.circom";
 include "../../circuits/lib/utils/tags-managing.circom";
 
@@ -23,21 +24,28 @@ template EdDSADispatchTest() {
     signal output pbkAx;
     signal output pbkAy;
 
-    (pbkAx, pbkAy) <== BabyPbk()(pbk);
+    // BabyPbk requires a scalar tagged with the range it is known to lie in.
+    signal {minvalue, maxvalue} pbkScalar;
+    pbkScalar.minvalue = 1;
+    pbkScalar.maxvalue = BABYJUB_SUBORDER() - 1;
+    pbkScalar <== pbk;
+
+    Point {babyedwards} pub <== BabyPbk()(pbkScalar);
+    pbkAx <== pub.x;
+    pbkAy <== pub.y;
 
     signal {binary} en <== AddBinaryTag()(enabled);
 
     ForceBabyCheckIfEnabled()(en, cx, cy);
 
-    EdDSAPoseidonVerifier()(
-        enabled <== en,
-        Ax <== Ax,
-        Ay <== Ay,
-        S <== S,
-        R8x <== R8x,
-        R8y <== R8y,
-        M <== M
-    );
+    Point {babyedwards} A;
+    A.x <== Ax;
+    A.y <== Ay;
+    Point {babyedwards} R8;
+    R8.x <== R8x;
+    R8.y <== R8y;
+
+    EdDSAPoseidonVerifier()(en, A, S, R8, M);
 }
 
 component main = EdDSADispatchTest();

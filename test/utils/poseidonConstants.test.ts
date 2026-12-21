@@ -87,3 +87,38 @@ describe("Poseidon constants generator", () => {
       expect(v < BigInt(j.F)).to.equal(true);
   });
 });
+
+// circomlib's poseidon_constants_bls12381.circom, parsed per function and per t.
+// Function order differs from the JSON (circomlib C,M,P,S), so nothing here
+// relies on position in the file.
+function parseCircomConstants(file: string): Record<string, Record<number, bigint[]>> {
+  const src = fs.readFileSync(file, "utf8");
+  const out: Record<string, Record<number, bigint[]>> = {};
+  for (const m of src.matchAll(/function POSEIDON_([CMPS])_BLS12381\(t\) \{([\s\S]*?)\n\}/g)) {
+    const perT: Record<number, bigint[]> = {};
+    for (const branch of m[2].matchAll(/t\s*==\s*(\d+)\)\s*\{([\s\S]*?)\n    \}/g)) {
+      perT[Number(branch[1])] = [...branch[2].matchAll(/0x[0-9a-fA-F]+/g)].map((h) => BigInt(h[0]));
+    }
+    out[m[1]] = perT;
+  }
+  return out;
+}
+
+describe("circomlib BLS12-381 Poseidon constants", () => {
+  const circomFile = path.join(
+    __dirname, "..", "..", "node_modules", "circomlib", "circuits", "poseidon_constants_bls12381.circom",
+  );
+  const json = require("../host/constants/poseidon_bls12381.json");
+
+  it("circomlib's circom constants agree with the host JSON for every function and t", () => {
+    const parsed = parseCircomConstants(circomFile);
+    for (const k of ["C", "S", "M", "P"]) {
+      expect(Object.keys(parsed[k] ?? {}).length, `function ${k} parsed for 16 values of t`).to.equal(16);
+      for (let t = 2; t <= 17; t++) {
+        const want = flattenToBigInts(json[k][t - 2]);
+        expect(want.length).to.be.greaterThan(0);
+        expect(parsed[k][t], `${k}[t=${t}] equals the JSON`).to.deep.equal(want);
+      }
+    }
+  });
+});

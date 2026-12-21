@@ -1,9 +1,8 @@
 pragma circom 2.1.1;
 
 include "../../../node_modules/circomlib/circuits/bitify.circom";
-include "./bitify.circom";
-include "./eddsaposeidon.circom";
-include "../smt/smtverifier.circom";
+include "../../../node_modules/circomlib/circuits/eddsaposeidon.circom";
+include "../../../node_modules/circomlib/circuits/smt/smtverifier.circom";
 include "../../../node_modules/circomlib/circuits/mux3.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";
 include "../../../node_modules/circomlib/circuits/mux2.circom";
@@ -74,7 +73,7 @@ template getClaimMerklizeRoot() {
 
     out <== mux.out;
 
-    flag <== GreaterThan(3)([merklizeLocation, 0]); // there's only 3 bits in merklizeLocation
+    flag <== GreaterThan(3)(ForceMaxbitArray(3, 2)([merklizeLocation, 0])); // there's only 3 bits in merklizeLocation
 
     // explicitly state that some signals are not used and it's ok
     for (var i=0; i<8; i++) {
@@ -91,7 +90,7 @@ template getClaimHeader() {
     signal output schema;
     signal output {binary} claimFlags[32];
 
-    component i0Bits = Num2BitsStrict();
+    component i0Bits = Num2Bits_strict();
     i0Bits.in <== claim[0];
 
     component schemaNum = Bits2Num(128);
@@ -109,7 +108,7 @@ template getClaimHeader() {
     for (var i=1; i<8; i++) {
         _ <== claim[i];
     }
-    for (var i=160; i<fieldBits(); i++) {
+    for (var i=160; i<maxbits(); i++) {
         _ <== i0Bits.out[i];
     }
 }
@@ -122,7 +121,7 @@ template getClaimRevNonce() {
 
     component claimRevNonce = Bits2Num(64);
 
-    component v0Bits = Num2BitsStrict();
+    component v0Bits = Num2Bits_strict();
     v0Bits.in <== claim[4];
     for (var i=0; i<64; i++) {
         claimRevNonce.in[i] <== v0Bits.out[i];
@@ -133,7 +132,7 @@ template getClaimRevNonce() {
     for (var i=0; i<8; i++) {
         _ <== claim[i];
     }
-    for (var i=0; i<fieldBits(); i++) {
+    for (var i=0; i<maxbits(); i++) {
         _ <== v0Bits.out[i];
     }
 }
@@ -218,13 +217,18 @@ template verifyClaimSignature() {
     ForceBabyCheckIfEnabled()(enabled, sigR8x, sigR8y);
 
     // signature verification
+    Point {babyedwards} A;
+    A.x <== pubKeyX;
+    A.y <== pubKeyY;
+    Point {babyedwards} R8;
+    R8.x <== sigR8x;
+    R8.y <== sigR8y;
+
     EdDSAPoseidonVerifier()(
         enabled <== enabled,
-        Ax <== pubKeyX,
-        Ay <== pubKeyY,
+        A <== A,
         S <== sigS,
-        R8x <== sigR8x,
-        R8y <== sigR8y,
+        R8 <== R8,
         M <== claimHash
     );
 }
@@ -242,13 +246,18 @@ template checkDataSignatureWithPubKeyInClaim() {
 
     ForceBabyCheckIfEnabled()(enabled, signatureR8X, signatureR8Y);
 
+    Point {babyedwards} A;
+    A.x <== getPubKey.Ax;
+    A.y <== getPubKey.Ay;
+    Point {babyedwards} R8;
+    R8.x <== signatureR8X;
+    R8.y <== signatureR8Y;
+
     EdDSAPoseidonVerifier()(
         enabled <== enabled,
-        Ax <== getPubKey.Ax,
-        Ay <== getPubKey.Ay,
+        A <== A,
         S <== signatureS,
-        R8x <== signatureR8X,
-        R8y <== signatureR8Y,
+        R8 <== R8,
         M <== data
     );
 }
@@ -298,10 +307,10 @@ template verifyExpirationTime() {
     signal claimExpiration <== getClaimExpiration()(claim);
 
     // timestamp < claimExpiration
-    signal lt <== LessEqThan(64)([
+    signal lt <== LessEqThan(64)(ForceMaxbitArray(64, 2)([
         timestamp,
         claimExpiration]
-    );
+    ));
 
     ForceEqualIfEnabled()(
         expirationFlag,
@@ -317,7 +326,7 @@ template getClaimExpiration() {
 
     component expirationBits = Bits2Num(64);
 
-    component v0Bits = Num2BitsStrict();
+    component v0Bits = Num2Bits_strict();
     v0Bits.in <== claim[4];
     for (var i=0; i<64; i++) {
         expirationBits.in[i] <== v0Bits.out[i+64];
@@ -329,7 +338,7 @@ template getClaimExpiration() {
     for (var i=0; i<8; i++) {
         _ <== claim[i];
     }
-    for (var i=0; i<fieldBits(); i++) {
+    for (var i=0; i<maxbits(); i++) {
         _ <== v0Bits.out[i];
     }
 }

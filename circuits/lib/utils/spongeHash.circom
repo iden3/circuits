@@ -1,6 +1,6 @@
 pragma circom 2.1.1;
 
-include "./poseidon.circom";
+include "../../../node_modules/circomlib/circuits/poseidon.circom";
 
 // Because of the way the Poseidon hash function is implemented for Solidity, the max number of inputs must be 6
 template SpongeHash(arraySize, hashFnBatchSize) {

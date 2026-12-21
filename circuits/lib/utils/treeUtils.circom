@@ -2,11 +2,12 @@ pragma circom 2.1.1;
 
 include "../../../node_modules/circomlib/circuits/bitify.circom";
 include "../../../node_modules/circomlib/circuits/comparators.circom";
-include "./eddsaposeidon.circom";
-include "../smt/smtverifier.circom";
+include "../../../node_modules/circomlib/circuits/eddsaposeidon.circom";
+include "../../../node_modules/circomlib/circuits/smt/smtverifier.circom";
 include "../../../node_modules/circomlib/circuits/mux3.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";
 include "claimUtils.circom";
+include "tags-managing.circom";
 
 // checkClaimExists verifies that claim is included into the claim tree root
 template checkClaimExists(IssuerLevels) {
@@ -22,10 +23,10 @@ template checkClaimExists(IssuerLevels) {
         siblings <== claimMTP, // siblings
         oldKey <== 0, // oldKey
         oldValue <== 0, // oldValue
-        isOld0 <== 0, // isOld0
+        isOld0 <== ForceBinary()(0), // isOld0
         key <== claimHi, // key
         value <== claimHv, // value
-        fnc <== 0 // fnc = inclusion
+        fnc <== ForceBinary()(0) // fnc = inclusion
     );
 }
 
@@ -46,10 +47,10 @@ template checkClaimNotRevoked(treeLevels) {
         siblings <== claimNonRevMTP,
         oldKey <== auxHi,
         oldValue <== auxHv,
-        isOld0 <== noAux,
+        isOld0 <== ForceBinary()(noAux),
         key <== claimRevNonce,
         value <== 0,
-        fnc <== 1 // Non-inclusion
+        fnc <== ForceBinary()(1) // Non-inclusion
     );
 }
 

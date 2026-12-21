@@ -11,13 +11,12 @@
 # Zero IDENTICAL circuits is a FAIL (a gate that compares nothing proves nothing),
 # and so is fewer than MIN_IDENTICAL (a floor against partial vacuity).
 #
-# SCOPE (what this gate does and does not prove): it proves that no SOURCE change
-# in this branch alters the BN254 R1CS, holding the toolchain fixed. Both sides
-# share the same node_modules (circomlib) and the same `circom` binary, so a
-# circomlib bump or a compiler upgrade changes both sides identically and is
-# INVISIBLE here, even though it would invalidate deployed zkeys. Mitigation: the
-# compiler version is printed, and a package-lock.json change vs the merge base
-# warns (and FAILS if it touches circomlib).
+# SCOPE (what this gate does and does not prove): it proves that no change in this
+# branch alters the BN254 R1CS, source or circomlib. When the circomlib dependency
+# differs from the merge base, each side is compiled against its OWN circomlib, so
+# a dependency-induced R1CS change is caught rather than hidden. The `circom`
+# binary is still shared, so a compiler upgrade remains invisible here; its version
+# is printed.
 #
 # Needs full git history (actions/checkout fetch-depth: 0) and `circom` on PATH.
 # HEAD side is the current working tree; base side is a throwaway worktree.
@@ -42,19 +41,16 @@ BASE="$(git merge-base "$BASE_REF" HEAD)" || {
   echo "FATAL: no merge base with $BASE_REF (shallow clone? use fetch-depth: 0)" >&2; exit 2; }
 echo "Comparing working tree (HEAD $(git rev-parse --short HEAD)) against merge base ${BASE:0:7} with $BASE_REF; circom: $(circom --version 2>&1 | head -n 1)"
 
-deps_fail=0
-if ! git diff --quiet "$BASE" HEAD -- package-lock.json; then
-  echo "################################################################" >&2
-  echo "WARNING: package-lock.json changed versus the merge base." >&2
-  echo "This gate holds node_modules FIXED (shared by both sides), so it" >&2
-  echo "CANNOT see an R1CS change induced by a dependency version change." >&2
-  echo "################################################################" >&2
-  circomlib_entry() { git show "$1:package-lock.json" 2>/dev/null | grep -A4 '"node_modules/circomlib"' || true; }
-  if [ "$(circomlib_entry "$BASE")" != "$(circomlib_entry HEAD)" ]; then
-    echo "FAIL: the lockfile diff touches circomlib, whose templates are compiled into" >&2
-    echo "these circuits. Verify R1CS identity against the base lockfile by hand." >&2
-    deps_fail=1
-  fi
+# The circomlib each side asks for. When they differ, the base side is compiled
+# against its own, so the comparison stays meaningful across a dependency change.
+dep_spec() { # <ref|-> ; "-" means the working tree
+  if [ "$1" = "-" ]; then cat package.json; else git show "$1:package.json"; fi \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin).get("dependencies",{}).get("circomlib",""))'
+}
+CIRCOMLIB_BASE="$(dep_spec "$BASE")"
+CIRCOMLIB_HEAD="$(dep_spec -)"
+if [ "$CIRCOMLIB_BASE" != "$CIRCOMLIB_HEAD" ]; then
+  echo "circomlib differs: base '$CIRCOMLIB_BASE' vs head '$CIRCOMLIB_HEAD'; each side uses its own."
 fi
 
 WORK="$(mktemp -d)"
@@ -63,7 +59,20 @@ trap cleanup EXIT
 
 git worktree add --detach "$WORK/base" "$BASE" >/dev/null
 # a worktree has no node_modules; circomlib includes resolve through it
-ln -s "$ROOT/node_modules" "$WORK/base/node_modules"
+if [ "$CIRCOMLIB_BASE" = "$CIRCOMLIB_HEAD" ]; then
+  ln -s "$ROOT/node_modules" "$WORK/base/node_modules"
+else
+  # install the base's circomlib, then mirror the rest of node_modules
+  mkdir -p "$WORK/baselib" "$WORK/base/node_modules"
+  ( cd "$WORK/baselib" && npm init -y >/dev/null 2>&1 \
+    && npm install --no-audit --no-fund --silent "circomlib@$CIRCOMLIB_BASE" ) >/dev/null
+  [ -d "$WORK/baselib/node_modules/circomlib" ] || {
+    echo "FATAL: could not install the base circomlib '$CIRCOMLIB_BASE'" >&2; exit 2; }
+  for e in "$ROOT"/node_modules/*; do
+    ln -sfn "$e" "$WORK/base/node_modules/$(basename "$e")"
+  done
+  ln -sfn "$WORK/baselib/node_modules/circomlib" "$WORK/base/node_modules/circomlib"
+fi
 
 # every circuit carrying `component main` is a target
 # (recursive; paths kept relative to $CIRCUITS_DIR; no mapfile, bash 3.2 compatible)
@@ -109,16 +118,18 @@ for c in "${TARGETS[@]}"; do
 done
 
 echo "---- identical=$identical diverged/one-sided=$failed skipped=$skipped of ${#TARGETS[@]} targets"
-if [ "$identical" -eq 0 ]; then
+# Vacuity means nothing was compared at all. A run where every comparison came
+# back DIVERGED compared plenty; it is a divergence failure, not a vacuous one.
+if [ $((identical + failed)) -eq 0 ]; then
   echo "FAIL: zero circuits were successfully compared; the gate would be vacuous" >&2
+  exit 1
+fi
+if [ "$failed" -ne 0 ]; then
+  echo "FAIL: BN254 R1CS changed (or breakage appeared/was repaired) relative to the merge base" >&2
   exit 1
 fi
 if [ "$identical" -lt "$MIN_IDENTICAL" ]; then
   echo "FAIL: only $identical circuits compared identical; expected at least $MIN_IDENTICAL" >&2
-  exit 1
-fi
-if [ "$deps_fail" -ne 0 ]; then
-  echo "FAIL: circomlib changed in package-lock.json; this gate cannot vouch for the R1CS" >&2
   exit 1
 fi
 if [ "$failed" -ne 0 ]; then

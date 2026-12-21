@@ -5,12 +5,18 @@ import { expect } from "chai";
 
 export {};
 
-// The dispatch sites select curve constants on fieldBits(). Bit width does not
+// The dispatch sites select curve constants on maxbits(). Bit width does not
 // identify a field (vesta and pallas are 255 bits, grumpkin 254), so the guard
 // compares the prime itself. Every prime circom supports other than the two
 // target curves must be rejected by our assert (T3001), not by anything else.
 const dir = path.join(__dirname, "..", "circuits");
-const circuits = ["poseidon_dispatch.circom", "eddsa_dispatch.circom", "idUtils_cutState.circom"];
+const circuits = [
+    "poseidon_dispatch.circom",
+    "eddsa_dispatch.circom",
+    // cutState derives the genesis window from the field, so it must reject any
+    // field whose width it was not designed for rather than cut a different window.
+    "idUtils_cutState.circom",
+];
 const unsupported = ["vesta", "pallas", "grumpkin", "goldilocks", "secq256r1"];
 
 async function compileError(circuit: string, prime: string): Promise<string | undefined> {
