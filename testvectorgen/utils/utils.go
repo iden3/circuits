@@ -246,7 +246,7 @@ func AuthClaimFromPubKey(curve Curve, X, Y *big.Int) (*core.Claim, error) {
 
 func SaveTestVector(t *testing.T, fileName string, data string) {
 	t.Helper()
-	dir := selected.testdataDir()
+	dir := selected.testdataDir(selectedProfileName)
 
 	fullFilePath := path.Join(dir, fileName+".json")
 	directoryPath := filepath.Dir(fullFilePath)

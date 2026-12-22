@@ -378,7 +378,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 	} else {
 		claim = utils.DefaultUserClaim(t, curve, subjectID, nil)
-		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
+		claimPathMtp = utils.PrepareStrArray([]string{}, utils.ClaimLevels)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
 		claimPathMtpAuxHv = "0"
@@ -408,7 +408,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		var issuerAuthClaimNodeAux utils.NodeAuxValue
 		issuerAuthClaimMtp, issuerAuthClaimNodeAux = issuer.ClaimRevMTP(t, issuer.AuthClaim)
 
-		issuerClaimMtp = utils.PrepareStrArray([]string{}, 40)
+		issuerClaimMtp = utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels)
 		issuerClaimClaimsTreeRoot = &merkletree.HashZero
 		issuerClaimRevTreeRoot = &merkletree.HashZero
 		issuerClaimRootsTreeRoot = &merkletree.HashZero
@@ -451,7 +451,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		issuerAuthClaimNonRevMtpAuxHv = "0"
 		issuerAuthClaimNonRevMtpNoAux = "0"
 
-		issuerAuthClaimMtp = utils.PrepareStrArray([]string{}, 40)
+		issuerAuthClaimMtp = utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels)
 
 		issuerAuthClaim = &core.Claim{}
 
@@ -818,7 +818,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 
 		// additional mtp inputs
 		IssuerClaimIdenState:      "0",
-		IssuerClaimMtp:            utils.PrepareStrArray([]string{}, 40),
+		IssuerClaimMtp:            utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels),
 		IssuerClaimClaimsTreeRoot: &merkletree.HashZero,
 		IssuerClaimRevTreeRoot:    &merkletree.HashZero,
 		IssuerClaimRootsTreeRoot:  &merkletree.HashZero,

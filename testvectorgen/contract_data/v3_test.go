@@ -310,7 +310,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 
 	} else {
 		claim = utils.DefaultUserClaim(t, curve, subjectID, nil)
-		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
+		claimPathMtp = utils.PrepareStrArray([]string{}, utils.ClaimLevels)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
 		claimPathMtpAuxHv = "0"
@@ -402,7 +402,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		issuerAuthClaimNonRevMtpAuxHv = "0"
 		issuerAuthClaimNonRevMtpNoAux = "0"
 
-		issuerAuthClaimMtp = utils.PrepareStrArray([]string{}, 40)
+		issuerAuthClaimMtp = utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels)
 
 		issuerAuthClaim = &core.Claim{}
 

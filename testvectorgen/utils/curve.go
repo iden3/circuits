@@ -6,6 +6,8 @@ import (
 	"log"
 	"math/big"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 
 	core "github.com/iden3/go-iden3-core/v2"
@@ -19,6 +21,9 @@ import (
 
 // curveEnv selects the curve the generators emit vectors for.
 const curveEnv = "TESTVECTOR_CURVE"
+
+// profileEnv selects the depth profile the generators emit vectors for.
+const profileEnv = "TESTVECTOR_PROFILE"
 
 // Signature is an EdDSA-Poseidon signature over the curve's Jubjub variant.
 type Signature struct {
@@ -140,6 +145,26 @@ func init() {
 	merklize.SetHasher(selected.Merklize)
 }
 
+// selectedProfileName is read once, like selected. The empty name is the
+// default profile. An unknown name is fatal and lists the accepted values, so a
+// typo is not mistaken for the default.
+var selectedProfileName = func() string {
+	name := os.Getenv(profileEnv)
+	if _, ok := depthProfiles[name]; !ok {
+		names := make([]string, 0, len(depthProfiles))
+		for n := range depthProfiles {
+			if n != "" {
+				names = append(names, n)
+			}
+		}
+		sort.Strings(names)
+		log.Fatalf("%s: unknown profile %q, accepted values: %s", profileEnv, name, strings.Join(names, ", "))
+	}
+	return name
+}()
+
+var selectedProfile = depthProfiles[selectedProfileName]
+
 // Hash is Poseidon in the selected curve's field. Generators must use it
 // rather than calling a curve's package directly: feeding a BLS12-381 field
 // element to the BN254 Poseidon fails with "inputs values not inside Finite
@@ -154,10 +179,15 @@ func Selected() Curve {
 }
 
 // testdataDir is where the curve's vectors go. BN254 keeps the directory the
-// circuits' test suite already reads.
-func (c Curve) testdataDir() string {
-	if c.Name == BN254.Name {
-		return "testdata"
+// circuits' test suite already reads. A non-default depth profile goes in a
+// subdirectory named after it, so the default path gains no element.
+func (c Curve) testdataDir(profile string) string {
+	dir := "testdata"
+	if c.Name != BN254.Name {
+		dir = "testdata-" + c.Name
 	}
-	return "testdata-" + c.Name
+	if profile != "" {
+		dir = filepath.Join(dir, profile)
+	}
+	return dir
 }

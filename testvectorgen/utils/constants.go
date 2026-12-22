@@ -86,8 +86,26 @@ const TestNormalClaimDocument = `
     "type": "JsonSchema2023"
   }}`
 
-const (
-	IdentityTreeLevels = 40
-	GistLevels         = 64
-	ClaimLevels        = 32
+// depthProfile is the merkle-tree depths a circuit parameterization expects in
+// its sibling arrays. A circuit ignores the depth of a tree it does not use,
+// so that entry only has to be no deeper than the default.
+type depthProfile struct{ identity, gist, claim int }
+
+// depthProfiles maps a TESTVECTOR_PROFILE value to the depths of the circuit
+// parameterization it targets. The empty name is the default, which matches
+// the unsuffixed circuits.
+var depthProfiles = map[string]depthProfile{
+	"":                  {identity: 40, gist: 64, claim: 32},
+	"authV3-8-32":       {identity: 8, gist: 32, claim: 32},
+	"v3-16-16-64":       {identity: 16, gist: 32, claim: 16},
+	"v3-16-16-64-16-32": {identity: 16, gist: 32, claim: 16},
+}
+
+// The depths below are what the generators pad each sibling array to. Each
+// call site names the role its array plays, so the selected profile is the
+// only place that maps a circuit parameterization to depths.
+var (
+	IdentityTreeLevels = selectedProfile.identity
+	GistLevels         = selectedProfile.gist
+	ClaimLevels        = selectedProfile.claim
 )

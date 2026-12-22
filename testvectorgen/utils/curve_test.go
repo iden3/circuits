@@ -20,8 +20,17 @@ func Test_CurveByName(t *testing.T) {
 }
 
 func Test_TestdataDir(t *testing.T) {
-	require.Equal(t, "testdata", BN254.testdataDir())
-	require.Equal(t, "testdata-bls12381", BLS12381.testdataDir())
+	require.Equal(t, "testdata", BN254.testdataDir(""))
+	require.Equal(t, "testdata-bls12381", BLS12381.testdataDir(""))
+	require.Equal(t, "testdata/authV3-8-32", BN254.testdataDir("authV3-8-32"))
+	require.Equal(t, "testdata-bls12381/v3-16-16-64", BLS12381.testdataDir("v3-16-16-64"))
+}
+
+func Test_DepthProfiles(t *testing.T) {
+	require.Equal(t, depthProfile{40, 64, 32}, depthProfiles[""])
+	for name := range depthProfiles {
+		require.NotContains(t, name, "/")
+	}
 }
 
 // The same key must give a public key and a signature on each curve's own
