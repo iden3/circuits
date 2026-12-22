@@ -85,7 +85,7 @@ type Query struct {
 }
 
 func generate(t *testing.T, desc string, fileName string, queries []Query) {
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 
 	var err error
 
@@ -302,7 +302,7 @@ func CalculateQueryHash(
 	if err != nil {
 		return nil, err
 	}
-	firstPart, err := poseidon.Hash([]*big.Int{
+	firstPart, err := utils.Hash([]*big.Int{
 		schemaHash,
 		big.NewInt(int64(slotIndex)),
 		big.NewInt(int64(operator)),
@@ -313,7 +313,7 @@ func CalculateQueryHash(
 	if err != nil {
 		return nil, err
 	}
-	return poseidon.Hash([]*big.Int{
+	return utils.Hash([]*big.Int{
 		firstPart,
 		valArrSize,
 		big.NewInt(0),
@@ -351,12 +351,12 @@ func CalculateLinkIDBigInt(linkNonce string, claim *core.Claim) (*big.Int, error
 		return nil, err
 	}
 
-	claimHash, err := poseidon.Hash([]*big.Int{hi, hv})
+	claimHash, err := utils.Hash([]*big.Int{hi, hv})
 	if err != nil {
 		return nil, err
 	}
 
-	linkID, err := poseidon.Hash([]*big.Int{claimHash, nonceInt})
+	linkID, err := utils.Hash([]*big.Int{claimHash, nonceInt})
 	if err != nil {
 		return nil, err
 	}

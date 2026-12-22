@@ -301,7 +301,7 @@ func generateTestDataWithOperator(t *testing.T, desc string, isUserIDProfile, is
 }
 
 func generateJSONLDTestData(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool, fileName string, proofType ProofType) {
-	utils.RequireBN254(t)
+	_ = utils.Selected()
 	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "0", fileName, utils.EQ, nil, false, 1, true, proofType, 1)
 }
 
@@ -686,7 +686,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	fileName string) {
 
 	var err error
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 
 	user := utils.NewIdentity(t, curve, userPK)
 	issuer := utils.NewIdentity(t, curve, issuerPK)

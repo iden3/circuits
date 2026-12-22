@@ -9,7 +9,6 @@ import (
 	"test/utils"
 
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/iden3/go-merkletree-sql/v2"
 	"github.com/iden3/go-schema-processor/v2/merklize"
 	"github.com/stretchr/testify/require"
@@ -294,7 +293,7 @@ func generateJSONLDTestData(t *testing.T, desc string, isUserIDProfile, isSubjec
 
 func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool,
 	linkNonce, nullifierSessionID, fileName string, operator int, value *[]string, isRevoked bool, isRevocationChecked int, isJSONLD bool, isZeroSubjClaim bool, testProofType ProofType) {
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 
 	var err error
 
@@ -577,7 +576,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubjectIDProfile bool, desc,
 	fileName string) {
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 
 	var err error
 
@@ -716,7 +715,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 }
 
 func calculateCircuitQueryHash(t *testing.T, inputs Inputs, merklized string, pathKey *big.Int) (string, error) {
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 	merklizedBigInt, ok := big.NewInt(0).SetString(merklized, 10)
 	require.True(t, ok)
 
@@ -726,7 +725,7 @@ func calculateCircuitQueryHash(t *testing.T, inputs Inputs, merklized string, pa
 	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
 	require.True(t, ok)
 
-	firstPartQueryHash, err := poseidon.Hash([]*big.Int{
+	firstPartQueryHash, err := utils.Hash([]*big.Int{
 		claimSchemaInt,
 		big.NewInt(int64(inputs.SlotIndex)),
 		big.NewInt(int64(inputs.Operator)),
@@ -743,7 +742,7 @@ func calculateCircuitQueryHash(t *testing.T, inputs Inputs, merklized string, pa
 	nullifierSessionID_, ok := big.NewInt(0).SetString(inputs.NullifierSessionID, 10)
 	require.True(t, ok)
 
-	circuitQueryHash, err := poseidon.Hash([]*big.Int{
+	circuitQueryHash, err := utils.Hash([]*big.Int{
 		firstPartQueryHash,
 		big.NewInt(int64(inputs.ValueArraySize)),
 		big.NewInt(int64(inputs.IsRevocationChecked)),

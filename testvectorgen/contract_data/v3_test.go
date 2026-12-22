@@ -11,7 +11,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/iden3/go-merkletree-sql/v2"
 	"github.com/iden3/go-merkletree-sql/v2/db/memory"
 	"github.com/iden3/go-schema-processor/v2/merklize"
@@ -132,7 +131,7 @@ func Test_Generate_Test_CasesV3(t *testing.T) {
 }
 
 func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, secondaryPK, desc, fileName string, isSubjectIDProfile bool, isEthBased bool) (*big.Int, *big.Int) {
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 
 	var err error
 	primaryEntity := utils.NewIdentity(t, curve, primaryPK)
@@ -185,7 +184,7 @@ func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, second
 		primaryEntity.AddClaim(t, primaryEntityClaim)
 	}
 
-	hashOldAndNewStates, err := poseidon.Hash(
+	hashOldAndNewStates, err := utils.Hash(
 		[]*big.Int{oldState, primaryEntity.State(t)})
 	require.NoError(t, err)
 
@@ -240,7 +239,7 @@ func generateStateTransitionData(t *testing.T, nextState bool, primaryPK, second
 }
 
 func generateData(t *testing.T, desc string, gistData []*gistData, userFirstState bool, userSecondState bool, issuetGenesisState bool, issuerSecondState bool, fileName string, testProofType verifiable.ProofType, isBJJAuthEnabled int) {
-	curve := utils.RequireBN254(t)
+	curve := utils.Selected()
 
 	var linkNonce = "18"
 	var nullifierSessionID string = "1234569"
@@ -417,11 +416,11 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 		proofType = "2"
 	}
 
-	gisTree, err := merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
+	gisTree, err := utils.Selected().Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
 	require.Nil(t, err)
 
 	for _, data := range gistData {
-		idPoseidonHash, _ := poseidon.Hash([]*big.Int{data.id})
+		idPoseidonHash, _ := utils.Hash([]*big.Int{data.id})
 		err = gisTree.Add(context.Background(), idPoseidonHash, data.state)
 		require.Nil(t, err)
 	}
@@ -578,7 +577,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 	}
 	merklizedBigInt, ok := big.NewInt(0).SetString(merklized, 10)
 
-	firstPartQueryHash, err := poseidon.Hash([]*big.Int{
+	firstPartQueryHash, err := utils.Hash([]*big.Int{
 		claimSchemaInt,
 		big.NewInt(int64(inputs.SlotIndex)),
 		big.NewInt(int64(inputs.Operator)),
@@ -588,7 +587,7 @@ func generateData(t *testing.T, desc string, gistData []*gistData, userFirstStat
 	})
 	require.NoError(t, err)
 	require.True(t, ok)
-	circuitQueryHash, err := poseidon.Hash([]*big.Int{
+	circuitQueryHash, err := utils.Hash([]*big.Int{
 		firstPartQueryHash,
 		big.NewInt(int64(valueArraySize)),
 		big.NewInt(int64(isRevocationChecked)),

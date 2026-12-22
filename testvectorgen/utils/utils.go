@@ -32,6 +32,10 @@ func DefaultJSONUserClaim(t testing.TB, subject core.ID) (*merklize.Merklizer, *
 
 	merklizeOpts := []merklize.MerklizeOption{
 		merklize.WithDocumentLoader(documentLoader),
+		// Sets the hasher and the merkle tree together. Supplying only a hasher
+		// would leave the tree in the BN254 field, where a BLS12-381 path key
+		// does not reduce.
+		merklize.WithCurve(Selected().Merklize),
 	}
 	mz, err := merklize.MerklizeJSONLD(context.Background(), strings.NewReader(TestClaimDocument), merklizeOpts...)
 	if err != nil {
@@ -51,11 +55,17 @@ func DefaultJSONUserClaim(t testing.TB, subject core.ID) (*merklize.Merklizer, *
 		schemaHash,
 		core.WithIndexID(subject),
 		core.WithExpirationDate(time.Unix(1669884010, 0)), //Thu Dec 01 2022 08:40:10 GMT+0000
-		core.WithRevocationNonce(uint64(nonce)),
-		core.WithIndexMerklizedRoot(mz.Root().BigInt()))
+		core.WithRevocationNonce(uint64(nonce)))
 
 	if err != nil {
 		t.Fatalf("failed generate core claim %v", err)
+	}
+
+	// The root must go in through the curve, not core.WithIndexMerklizedRoot:
+	// that option checks the slot against BN254, and a BLS12-381 root can
+	// exceed that modulus, which fails as "Slot IndexA not in field".
+	if err := Selected().Core.SetIndexMerklizedRoot(claim, mz.Root().BigInt()); err != nil {
+		t.Fatalf("failed to set the merklized root: %v", err)
 	}
 
 	return mz, claim
@@ -72,6 +82,10 @@ func DefaultJSONNormalUserClaim(t testing.TB, subject core.ID) (*merklize.Merkli
 
 	merklizeOpts := []merklize.MerklizeOption{
 		merklize.WithDocumentLoader(documentLoader),
+		// Sets the hasher and the merkle tree together. Supplying only a hasher
+		// would leave the tree in the BN254 field, where a BLS12-381 path key
+		// does not reduce.
+		merklize.WithCurve(Selected().Merklize),
 	}
 	mz, err := merklize.MerklizeJSONLD(context.Background(), strings.NewReader(TestNormalClaimDocument), merklizeOpts...)
 	if err != nil {
@@ -89,16 +103,21 @@ func DefaultJSONNormalUserClaim(t testing.TB, subject core.ID) (*merklize.Merkli
 		schemaHash,
 		core.WithIndexID(subject),
 		core.WithExpirationDate(time.Unix(1669884010, 0)), //Thu Dec 01 2022 08:40:10 GMT+0000
-		core.WithRevocationNonce(uint64(nonce)),
-		core.WithIndexMerklizedRoot(mz.Root().BigInt()))
+		core.WithRevocationNonce(uint64(nonce)))
 
 	if err != nil {
 		t.Fatalf("failed generate core claim %v", err)
 	}
 
+	// The root must go in through the curve, not core.WithIndexMerklizedRoot:
+	// that option checks the slot against BN254, and a BLS12-381 root can
+	// exceed that modulus, which fails as "Slot IndexA not in field".
+	if err := Selected().Core.SetIndexMerklizedRoot(claim, mz.Root().BigInt()); err != nil {
+		t.Fatalf("failed to set the merklized root: %v", err)
+	}
+
 	return mz, claim
 }
-
 
 func DefaultUserClaim(t testing.TB, curve Curve, subject core.ID, subjValue *big.Int) *core.Claim {
 	value := big.NewInt(10)

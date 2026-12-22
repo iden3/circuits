@@ -74,14 +74,42 @@ Examples:
 
 **Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
 witnesses and verifies Groth16 proofs (demonstrated for `authV3` and
-`credentialAtomicQueryV3OnChain`; measured by hand, not re-run in CI). Host-side input
-tooling exists for `authV3` (`test/host/genAuthV3Input.js`) and for
-`credentialAtomicQueryV3OnChain` (`test/host/genV3OnChainInput.js`, one scenario: `sig`
-proof, non-merklized claim); inputs for other circuits on `bls12381` must still be
-produced by hand. `go-iden3-core` and
-`@iden3/js-iden3-core` both still gate identifier derivation behind a BN254 field bound,
-which `test/host/identity.js` works around locally rather than fixing upstream. Any other prime is
-rejected at compile time by `fieldIsSupported()`.
+`credentialAtomicQueryV3OnChain`; measured by hand, not re-run in CI). Inputs for both
+curves come from the Go test-vector generator; see [Generating test
+vectors](#generating-test-vectors). Any other prime is rejected at compile time by
+circomlib's `CURVE_ID()`.
+
+## Generating test vectors
+
+`testvectorgen` is the Go generator for circuit inputs. `TESTVECTOR_CURVE` chooses the
+curve; unset means `bn254`.
+
+```bash
+cd testvectorgen
+go test ./...                                   # BN254,     into testdata/
+TESTVECTOR_CURVE=bls12381 go test ./...         # BLS12-381, into testdata-bls12381/
+TESTVECTOR_CURVE=bls12381 go test ./auth/...    # one package only
+```
+
+Each curve writes its own directory, so neither overwrites the other, and both are
+git-ignored. An unrecognised value is a hard error naming the accepted ones, so a typo
+cannot quietly fall back to BN254.
+
+The `.inputs` object of any fixture is a valid `input.json`, and its `expOut` is what the
+circuit's `public.json` must equal.
+
+Every generator runs on both curves, merklized claims included: 151 fixtures on BN254 and
+119 on BLS12-381. The two counts differ because a few BN254 cases are BN254-specific
+rather than because anything is skipped.
+
+Merklized claims work on BLS12-381 through `merklize.WithCurve`, which `go-schema-processor`
+provides on its `feat/bls12381` branch: a `merklize.Curve` carries the Poseidon hash, the
+byte sponge, the field prime and the matching merkle tree together, so a path key and the
+tree that stores it cannot end up in different fields. BN254 remains the default and its
+fixtures are byte-identical.
+
+Both curves need network access: the merklized generators fetch remote JSON-LD contexts
+from `schema.iden3.io` and `w3id.org`.
 
 ## End-to-end example: proving `authV3`
 
@@ -115,19 +143,20 @@ jq -c '.expOut' testvectorgen/auth/testdata/userID_genesis.json
 
 ### On BLS12-381
 
-The Go generator cannot produce BLS12-381 vectors, because `go-iden3-crypto`'s Poseidon is
-BN254-only. `test/host/genAuthV3Input.js` does it instead, built on the curve-parameterised
-host modules in `test/host/`:
+The same path, with the generator pointed at the other curve:
 
 ```bash
 npm ci
+cd testvectorgen && TESTVECTOR_CURVE=bls12381 go test ./auth/... && cd ..
+
 mkdir -p build/bls12-381
 cd build/bls12-381
 ../../compile-circuit.sh ../../circuits/authV3.circom ../../pot18_bls12381_final.ptau bls12381
 mv build/authV3 ./authV3 && rmdir build        # see note below
 cd ../..
 
-node test/host/genAuthV3Input.js bls12381 build/bls12-381/authV3/input.json
+jq '.inputs' testvectorgen/auth/testdata-bls12381/userID_genesis.json \
+  > build/bls12-381/authV3/input.json
 ./generate.sh bls12-381/authV3
 ```
 
@@ -135,13 +164,11 @@ Compile from a sub-directory and move the result, as above. `compile-circuit.sh`
 output directory after the circuit basename, so compiling from the repository root would
 overwrite the BN254 `build/authV3`.
 
-The same generator also emits BN254 inputs, and on that curve its output is byte-identical
-to the Go fixture. That match is what makes its BLS12-381 output trustworthy, so it is
-worth re-running after any change to the host modules:
+The public signals must equal the fixture's `expOut`, exactly as on BN254:
 
 ```bash
-node test/host/genAuthV3Input.js bn128 /tmp/gen.json
-diff <(jq -S . /tmp/gen.json) <(jq -S '.inputs' testvectorgen/auth/testdata/userID_genesis.json)
+cat build/bls12-381/authV3/public.json
+jq -c '.expOut' testvectorgen/auth/testdata-bls12381/userID_genesis.json
 ```
 
 ## End-to-end example: proving `credentialAtomicQueryV3OnChain`
@@ -195,16 +222,18 @@ diff build/credentialAtomicQueryV3OnChain/public.json \
 Most fixtures under `testvectorgen/credentials/onchain/v3/testdata/` work as a source,
 but not all: a few are built to fail the circuit on purpose, such as
 `revoked_claim_with_revocation_check.json`. `sig/claimNonMerklized.json` is used here
-because the host generator below covers that same scenario.
+because it is also one of the vectors that generate on BLS12-381.
 
 ### On BLS12-381
 
-`test/host/genV3OnChainInput.js` replaces the Go fixture. It covers one scenario, the
-`sig` proof type with a non-merklized claim and BJJ auth enabled, which is the vector
-`Test_ClaimNonMerklized` writes:
+Identical to BN254 but for the generator's curve and the fixture directory. Any fixture
+under `testdata-bls12381/` works; `sig/claimNonMerklized.json` is used here to match the
+BN254 walkthrough above:
 
 ```bash
 npm ci
+cd testvectorgen && TESTVECTOR_CURVE=bls12381 go test ./credentials/onchain/v3/... && cd ..
+
 mkdir -p build/bls12-381
 cd build/bls12-381
 ../../compile-circuit.sh ../../circuits/credentialAtomicQueryV3OnChain.circom \
@@ -215,23 +244,16 @@ mv build/credentialAtomicQueryV3OnChain build/credentialAtomicQueryV3OnChain-16-
 rmdir build
 cd ../..
 
-node test/host/genV3OnChainInput.js bls12381 \
-  build/bls12-381/credentialAtomicQueryV3OnChain/input.json
+jq '.inputs' \
+  testvectorgen/credentials/onchain/v3/testdata-bls12381/sig/claimNonMerklized.json \
+  > build/bls12-381/credentialAtomicQueryV3OnChain/input.json
 jq "$TRUNCATE" build/bls12-381/credentialAtomicQueryV3OnChain/input.json \
   > build/bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32/input.json
 
 ./generate.sh bls12-381/credentialAtomicQueryV3OnChain
 ./generate.sh bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32
-```
-
-As with `authV3`, the same generator emits BN254 inputs, and on that curve its output is
-byte-identical to the Go fixture across all 69 signals. Re-run that check after any change
-to the host modules:
-
-```bash
-node test/host/genV3OnChainInput.js bn128 /tmp/v3.json
-diff <(jq -S . /tmp/v3.json) \
-     <(jq -S '.inputs' testvectorgen/credentials/onchain/v3/testdata/sig/claimNonMerklized.json)
+diff build/bls12-381/credentialAtomicQueryV3OnChain/public.json \
+     build/bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32/public.json
 ```
 
 ## Work with `s3_util.js` script

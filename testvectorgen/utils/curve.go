@@ -7,7 +7,6 @@ import (
 	"math/big"
 	"os"
 	"strings"
-	"testing"
 
 	core "github.com/iden3/go-iden3-core/v2"
 	"github.com/iden3/go-iden3-crypto/v2/babyjub"
@@ -15,6 +14,7 @@ import (
 	"github.com/iden3/go-iden3-crypto/v2/poseidon"
 	mtbls "github.com/iden3/go-merkletree-sql/bls12381/v2"
 	"github.com/iden3/go-merkletree-sql/v2"
+	"github.com/iden3/go-schema-processor/v2/merklize"
 )
 
 // curveEnv selects the curve the generators emit vectors for.
@@ -41,14 +41,19 @@ type Curve struct {
 	Hash  func([]*big.Int) (*big.Int, error)
 	PubXY func(privHex string) (x, y *big.Int)
 	Sign  func(privHex string, msg *big.Int) Signature
+	// Merklize is the field a claim's JSON-LD document is merklized in. It
+	// carries merklize's hasher, sponge, prime and merkle tree together, so a
+	// path key and the tree that stores it cannot end up in different fields.
+	Merklize *merklize.Curve
 }
 
 var (
 	BN254 = Curve{
-		Name: "bn254",
-		Core: core.BN254,
-		Tree: merkletree.BN254,
-		Hash: poseidon.Hash,
+		Name:     "bn254",
+		Core:     core.BN254,
+		Tree:     merkletree.BN254,
+		Hash:     poseidon.Hash,
+		Merklize: merklize.BN254,
 		PubXY: func(privHex string) (x, y *big.Int) {
 			pk := babyjubKey(privHex).Public()
 			return pk.X, pk.Y
@@ -63,10 +68,11 @@ var (
 	}
 
 	BLS12381 = Curve{
-		Name: "bls12381",
-		Core: core.BLS12381,
-		Tree: mtbls.Curve,
-		Hash: bls12381.Hash,
+		Name:     "bls12381",
+		Core:     core.BLS12381,
+		Tree:     mtbls.Curve,
+		Hash:     bls12381.Hash,
+		Merklize: merklize.BLS12381,
 		PubXY: func(privHex string) (x, y *big.Int) {
 			pk := jubjubKey(privHex).Public()
 			return pk.X, pk.Y
@@ -126,23 +132,25 @@ var selected = func() Curve {
 	return c
 }()
 
+// merklize keeps its hasher in a package global, and merklize.NewPath reads it
+// rather than taking options. Setting it once, beside the one-time curve
+// selection, is what makes every path key in the process land in the selected
+// curve's field. The tree travels with the curve, so WithCurve covers both.
+func init() {
+	merklize.SetHasher(selected.Merklize)
+}
+
+// Hash is Poseidon in the selected curve's field. Generators must use it
+// rather than calling a curve's package directly: feeding a BLS12-381 field
+// element to the BN254 Poseidon fails with "inputs values not inside Finite
+// Field", and a value small enough to pass would hash to the wrong digest.
+func Hash(in []*big.Int) (*big.Int, error) {
+	return selected.Hash(in)
+}
+
 // Selected returns the curve chosen by TESTVECTOR_CURVE, BN254 when unset.
 func Selected() Curve {
 	return selected
-}
-
-// RequireBN254 skips t unless BN254 is the selected curve, and returns it.
-// Generators that build merklized claims call it first. go-schema-processor
-// has no BLS12-381 branch and merklizes with the BN254 Poseidon, so a vector
-// built from it would carry BN254 roots into a BLS12-381 circuit. A generator
-// that mixes merklized and plain scenarios is skipped whole until it is ported.
-func RequireBN254(t testing.TB) Curve {
-	t.Helper()
-	if selected.Name != BN254.Name {
-		t.Skipf("not generated on %s: needs merklized claims, and go-schema-processor "+
-			"merklizes with the BN254 Poseidon and has no BLS12-381 branch", selected.Name)
-	}
-	return BN254
 }
 
 // testdataDir is where the curve's vectors go. BN254 keeps the directory the

@@ -203,9 +203,16 @@ vectors **field for field** on BN254 — 21/21 for `authV3`
 its BLS12-381 output then produced verifying Groth16 proofs for both circuits, with
 public signals matching the inputs.
 
-Both halves of that generator are now committed — `test/host/genAuthV3Input.js` and
-`test/host/genV3OnChainInput.js`, over the shared primitives in `test/host/identity.js` —
-so the claim is reproducible rather than taken on trust:
+Both halves of that generator were committed as `test/host/genAuthV3Input.js` and
+`test/host/genV3OnChainInput.js`, over shared primitives in `test/host/identity.js`.
+
+**They have since been removed.** `testvectorgen` now generates BLS12-381 vectors
+directly (`TESTVECTOR_CURVE=bls12381 go test ./...`), which makes a second,
+JavaScript reimplementation of identifier and claim construction redundant: the
+agreement these scripts demonstrated is now a property of one generator rather than of
+two that had to be kept in step. The commands below are kept as a record of how the
+match was established; `README.md` has the current path. To re-run them, recover the
+scripts from the history of this branch.
 
 ```
 node test/host/genAuthV3Input.js bn128 /tmp/gen.json
