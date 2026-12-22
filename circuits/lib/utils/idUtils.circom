@@ -3,7 +3,9 @@ pragma circom 2.1.1;
 include "../../../node_modules/circomlib/circuits/bitify.circom";
 include "../../../node_modules/circomlib/circuits/poseidon.circom";
 include "../../../node_modules/circomlib/circuits/mux1.circom";
+include "../../../node_modules/circomlib/circuits/curves.circom";
 include "./safeOne.circom";
+include "./tags-managing.circom";
 
 template ProfileID(){
     signal input in;
@@ -103,9 +105,9 @@ template TakeNBits(n) {
     signal input in;
     signal output out;
 
-    assert(n <= 254);
+    assert(n <= maxbits());
 
-    // We take only n least significant bits from 254 bit number.
+    // We take only n least significant bits from a maxbits()-bit number.
     component bits = Num2Bits_strict();
     bits.in <== in;
 
@@ -116,7 +118,7 @@ template TakeNBits(n) {
     out <== outBits.out;
 
     // explicitly state that these signals are not used and it's ok
-    for (var i=n; i<254; i++) {
+    for (var i=n; i<maxbits(); i++) {
         _ <== bits.out[i];
     }
 }
@@ -194,15 +196,28 @@ template cutState() {
 	signal input in;
 	signal output out;
 
-	signal stateBits[254] <== Num2Bits_strict()(in);
+	// The genesis window is derived from the field, so the field must be one this
+	// library supports. CURVE_ID() fails the compilation on any other prime, which
+	// keeps cutState from silently producing a different identifier there.
+	var _curve = CURVE_ID();
+
+	signal {binary} stateBits[maxbits()] <== Num2Bits_strict()(in);
+
+	// genesis is the top 27 bytes of the 32-byte little-endian state container:
+	// floor(state / 2^40), in a 216-bit window. The payload is every state bit
+	// from windowStart up — 214 on bn128, 215 on bls12381 — so the circuit
+	// follows the same byte rule as go-iden3-core on either field.
+	var windowStart = 16+16+8;
+	var payloadBits = maxbits() - windowStart;
+	assert(payloadBits <= 216);
 
 	component cut = Bits2Num(216);
-	// two most significant bits of 256-bit number are always 0, because we have 254-bit prime field
-	for (var i=0; i<216-2; i++) {
-		cut.in[i] <== stateBits[i+16+16+8];
+	for (var i=0; i<payloadBits; i++) {
+		cut.in[i] <== stateBits[i+windowStart];
 	}
-	cut.in[214] <== 0;
-	cut.in[215] <== 0;
+	for (var i=payloadBits; i<216; i++) {
+		cut.in[i] <== ForceBinary()(0);
+	}
 	out <== cut.out;
 }
 

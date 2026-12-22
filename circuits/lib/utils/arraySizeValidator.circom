@@ -5,6 +5,7 @@ include "../../../node_modules/circomlib/circuits/bitify.circom";
 include "../../../node_modules/circomlib/circuits/comparators.circom";
 include "../../../node_modules/circomlib/circuits/gates.circom";
 include "../query/comparators.circom";
+include "./tags-managing.circom";
 /*
   Operators:
     Query operators - valueArraySize
@@ -35,12 +36,12 @@ template ArraySizeValidator (maxValueArraySize) {
     signal sizeEqZero <== IsEqual()([valueArraySize, 0]);
     signal sizeEqOne <== IsEqual()([valueArraySize, 1]);
     signal sizeEqTwo <== IsEqual()([valueArraySize, 2]);
-    signal sizeLessOrEqMax <== LessThan(8)([valueArraySize, maxValueArraySize + 1]);
+    signal sizeLessOrEqMax <== LessThan(8)(ForceMaxbitArray(8, 2)([valueArraySize, maxValueArraySize + 1]));
 
     signal sizeNotEqZero <== NOT()(sizeEqZero);
     signal moreThanZeroLessOrEqMax <== AND()(sizeNotEqZero, sizeLessOrEqMax);
 
-    signal opBits[5] <== Num2Bits(5)(operator); // values 0-15 are query operators, 16-31 - modifiers/computations
+    signal {binary} opBits[5] <== Num2Bits(5)(operator); // values 0-15 are query operators, 16-31 - modifiers/computations
 
     assert(maxValueArraySize <= 256);
 

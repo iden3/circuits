@@ -100,28 +100,30 @@ func Test_ProfileID(t *testing.T) {
 
 func generateAuthTestData(t *testing.T, profile, genesis, isSecondAuthClaim bool, desc, fileName string) {
 
+	curve := utils.Selected()
+
 	nonce := big.NewInt(0)
 
 	challenge := big.NewInt(12345)
 
-	user := utils.NewIdentity(t, userPK)
+	user := utils.NewIdentity(t, curve, userPK)
 
 	var err error
 
 	userProfile := user.ID
 	if profile {
 		nonce = big.NewInt(10)
-		userProfile, err = core.ProfileID(user.ID, nonce)
+		userProfile, err = curve.Core.ProfileID(user.ID, nonce)
 		require.NoError(t, err)
 	}
 
-	gisTree, err := merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 40)
+	gisTree, err := curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 40)
 	require.Nil(t, err)
 	gisTree.Add(context.Background(), big.NewInt(1), big.NewInt(1))
 
 	if genesis == false {
 		// extract pubKey
-		authClaim2, pk2 := utils.NewAuthClaim(t, userPK2)
+		authClaim2 := utils.NewAuthClaim(t, curve, userPK2)
 
 		user.AddClaim(t, authClaim2)
 
@@ -134,7 +136,7 @@ func generateAuthTestData(t *testing.T, profile, genesis, isSecondAuthClaim bool
 
 			// set new auth claim
 			user.AuthClaim = authClaim2
-			user.PK = pk2
+			user.PrivKHex = userPK2
 
 		}
 
@@ -166,8 +168,8 @@ func generateAuthTestData(t *testing.T, profile, genesis, isSecondAuthClaim bool
 		UserAuthClaimNonRevMtpAuxHv: nodeAuxNonRev.Value,
 		UserAuthClaimNonRevMtpNoAux: nodeAuxNonRev.NoAux,
 		Challenge:                   challenge.String(),
-		ChallengeSignatureR8X:       sig.R8.X.String(),
-		ChallengeSignatureR8Y:       sig.R8.Y.String(),
+		ChallengeSignatureR8X:       sig.R8X.String(),
+		ChallengeSignatureR8Y:       sig.R8Y.String(),
 		ChallengeSignatureS:         sig.S.String(),
 		UserClaimsTreeRoot:          user.Clt.Root().BigInt().String(),
 		UserRevTreeRoot:             user.Ret.Root().BigInt().String(),

@@ -1,6 +1,7 @@
 pragma circom 2.1.1;
 
 include "../../../node_modules/circomlib/circuits/comparators.circom";
+include "../utils/tags-managing.circom";
 include "query.circom";
 include "modifiers.circom";
 include "../utils/claimUtils.circom";
@@ -26,8 +27,11 @@ template ProcessQueryWithModifiers(claimLevels, maxValueArraySize){
     // Modifier/Computation Operator output ($sd)
     signal output operatorOutput;
 
+    signal {binary} enabledB <== ForceBinary()(enabled);
+    signal {binary} merklizedB <== ForceBinary()(merklized);
+
     signal isOpNoop <== IsZero()(operator);
-    signal merklizedAndEnabled <== AND()(enabled, merklized);
+    signal merklizedAndEnabled <== AND()(enabledB, merklizedB);
 
     signal isOpExists <== IsEqual()([operator, 11]);
 
@@ -43,7 +47,7 @@ template ProcessQueryWithModifiers(claimLevels, maxValueArraySize){
         siblings <== claimPathMtp,
         oldKey <== claimPathMtpAuxHi,
         oldValue <== claimPathMtpAuxHv,
-        isOld0 <== claimPathMtpNoAux,
+        isOld0 <== ForceBinary()(claimPathMtpNoAux),
         key <== claimPathKey,
         value <== claimPathValue
     ); // 9585 constraints
@@ -56,18 +60,18 @@ template ProcessQueryWithModifiers(claimLevels, maxValueArraySize){
     // if not merklized merklizeFlag = `0`, take value from selected slot
     signal fieldValue <== Mux1()(
         [slotValue, claimPathValue],
-        merklized
+        merklizedB
     );
 
     // For non-merklized credentials exists / non-exist operators should always fail
     ForceEqualIfEnabled()(
-        AND()(enabled,  NOT()(merklized)),
+        AND()(enabledB,  NOT()(merklizedB)),
         [isOpExists, 0]
     );
 
     // Restrict exists operator input values to 0 and 1
     ForceEqualIfEnabled()(
-        AND()(enabled,  isOpExists),
+        AND()(enabledB,  isOpExists),
         [value[0] * (value[0] - 1), 0]
     );
 
@@ -84,7 +88,7 @@ template ProcessQueryWithModifiers(claimLevels, maxValueArraySize){
     );
 
     ForceEqualIfEnabled()(
-        enabled,
+        enabledB,
         [arrSizeSatisfied, 1]
     );
 
@@ -97,8 +101,8 @@ template ProcessQueryWithModifiers(claimLevels, maxValueArraySize){
         operator <== operator
     );
 
-    signal isQueryOp <== LessThan(5)([operator, 16]);
-    signal querySatisfiedEnabled <== AND()(enabled, isQueryOp);
+    signal isQueryOp <== LessThan(5)(ForceMaxbitArray(5, 2)([operator, 16]));
+    signal querySatisfiedEnabled <== AND()(enabledB, isQueryOp);
     ForceEqualIfEnabled()(
         querySatisfiedEnabled,
         [querySatisfied, 1]

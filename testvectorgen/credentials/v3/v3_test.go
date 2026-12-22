@@ -303,6 +303,8 @@ func generateJSONLDTestData(t *testing.T, desc string, isUserIDProfile, isSubjec
 
 func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool,
 	linkNonce, nullifierSessionID, fileName string, operator int, value *[]string, isRevoked bool, isRevocationChecked int, isJSONLD bool, isZeroSubjClaim bool, testProofType ProofType) {
+	curve := utils.Selected()
+
 	var err error
 
 	valueInput := []string{"10"}
@@ -314,8 +316,8 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 	valueInput = utils.PrepareStrArray(valueInput, 64)
 
-	user := utils.NewIdentity(t, userPK)
-	issuer := utils.NewIdentity(t, issuerPK)
+	user := utils.NewIdentity(t, curve, userPK)
+	issuer := utils.NewIdentity(t, curve, issuerPK)
 
 	userProfileID := user.ID
 	nonce := big.NewInt(0)
@@ -368,8 +370,8 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		if isZeroSubjClaim {
 			subjValue = big.NewInt(0)
 		}
-		claim = utils.DefaultUserClaim(t, subjectID, subjValue)
-		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
+		claim = utils.DefaultUserClaim(t, curve, subjectID, subjValue)
+		claimPathMtp = utils.PrepareStrArray([]string{}, utils.ClaimLevels)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
 		claimPathMtpAuxHv = "0"
@@ -399,7 +401,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		var issuerAuthClaimNodeAux utils.NodeAuxValue
 		issuerAuthClaimMtp, issuerAuthClaimNodeAux = issuer.ClaimRevMTP(t, issuer.AuthClaim)
 
-		issuerClaimMtp = utils.PrepareStrArray([]string{}, 40)
+		issuerClaimMtp = utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels)
 		issuerClaimClaimsTreeRoot = &merkletree.HashZero
 		issuerClaimRevTreeRoot = &merkletree.HashZero
 		issuerClaimRootsTreeRoot = &merkletree.HashZero
@@ -408,8 +410,8 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		issuerAuthClaimNonRevMtpAuxHv = issuerAuthClaimNodeAux.Value
 		issuerAuthClaimNonRevMtpNoAux = issuerAuthClaimNodeAux.NoAux
 
-		issuerClaimSignatureR8X = claimSig.R8.X.String()
-		issuerClaimSignatureR8Y = claimSig.R8.Y.String()
+		issuerClaimSignatureR8X = claimSig.R8X.String()
+		issuerClaimSignatureR8Y = claimSig.R8Y.String()
 		issuerClaimSignatureS = claimSig.S.String()
 
 		issuerAuthClaim = issuer.AuthClaim
@@ -442,7 +444,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		issuerAuthClaimNonRevMtpAuxHv = "0"
 		issuerAuthClaimNonRevMtpNoAux = "0"
 
-		issuerAuthClaimMtp = utils.PrepareStrArray([]string{}, 40)
+		issuerAuthClaimMtp = utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels)
 
 		issuerAuthClaim = &core.Claim{}
 
@@ -516,7 +518,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		NullifierSessionID: nullifierSessionID,
 	}
 
-	linkID, err := utils.CalculateLinkID(linkNonce, claim)
+	linkID, err := utils.CalculateLinkID(curve, linkNonce, claim)
 	require.NoError(t, err)
 
 	operatorOutput := "0"
@@ -532,6 +534,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		require.True(t, ok)
 
 		nullifier, err = utils.CalculateNullify(
+			curve,
 			user.ID.BigInt(),
 			nonceSubject,
 			claimSchema,
@@ -589,11 +592,12 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubjectIDProfile bool, desc,
 	fileName string) {
+	curve := utils.Selected()
 
 	var err error
 
-	user := utils.NewIdentity(t, userPK)
-	issuer := utils.NewIdentity(t, issuerPK)
+	user := utils.NewIdentity(t, curve, userPK)
+	issuer := utils.NewIdentity(t, curve, issuerPK)
 
 	userProfileID := user.ID
 	nonce := big.NewInt(0)
@@ -651,8 +655,8 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 		IssuerClaimNonRevMtpAuxHi:       issuerClaimNonRevAux.Key,
 		IssuerClaimNonRevMtpAuxHv:       issuerClaimNonRevAux.Value,
 		IssuerClaimNonRevMtpNoAux:       issuerClaimNonRevAux.NoAux,
-		IssuerClaimSignatureR8X:         claimSig.R8.X.String(),
-		IssuerClaimSignatureR8Y:         claimSig.R8.Y.String(),
+		IssuerClaimSignatureR8X:         claimSig.R8X.String(),
+		IssuerClaimSignatureR8Y:         claimSig.R8Y.String(),
 		IssuerClaimSignatureS:           claimSig.S.String(),
 		IssuerAuthClaim:                 issuer.AuthClaim,
 		IssuerAuthClaimMtp:              issuerAuthClaimMtp,
@@ -683,7 +687,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 
 		// additional mtp inputs
 		IssuerClaimIdenState:      "0",
-		IssuerClaimMtp:            utils.PrepareStrArray([]string{}, 40),
+		IssuerClaimMtp:            utils.PrepareStrArray([]string{}, utils.IdentityTreeLevels),
 		IssuerClaimClaimsTreeRoot: &merkletree.HashZero,
 		IssuerClaimRevTreeRoot:    &merkletree.HashZero,
 		IssuerClaimRootsTreeRoot:  &merkletree.HashZero,

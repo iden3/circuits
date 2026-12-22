@@ -1,0 +1,27 @@
+# BN254 R1CS baseline for scripts/check-r1cs-identity.sh.
+#
+# These hashes are an APPROVED, reviewed departure from master, not a
+# record of what master builds. Any circuit whose R1CS drifts from the
+# value here fails the gate. Deploying these circuits requires freshly
+# generated zkeys and verifying keys; the existing ones do not match.
+#
+# Regenerate with scripts/record-r1cs-baseline.sh after reviewing the change.
+# COMPILE_FAIL records a circuit that does not compile, so that a newly
+# broken or newly fixed circuit is still surfaced.
+#
+# circomlib: https://github.com/iden3/circomlib/archive/7bfbeba1d8b5699fbee04281ac952f3ecd2c6d85.tar.gz
+# circom: circom compiler 2.2.3
+# recorded: 2026-12-21
+
+c9e9d5f6020bbd7451fafe5c8ae1202f7f8b54d6b70ad96e65f69146177d67d8  authV3-8-32
+796771407ab5208e4fef6441ef4129d7ef56dfd1f5154629dbd070389b882be6  authV3
+cb947e364d5a754988b1027e08272e2d51900853ce1bf7947d46f313ef38f6f5  credentialAtomicQueryV3-16-16-64
+1c3b3ab2fd107d941f9ddb633d47cdc4b76bb3df2d1f1c50687acc254e133ffc  credentialAtomicQueryV3
+75ec7114441b0eaf6e72182ee24dab899e91624c2f5490a5e94cc8a573e05904  credentialAtomicQueryV3OnChain-16-16-64-16-32
+6c32e2f190cd6fb0bc21c92bbfed6cafc7bee591e1b44880ea5e9d121c2975fe  credentialAtomicQueryV3OnChain
+COMPILE_FAIL  credentialAtomicQueryV3Universal-16-16-64
+64e468c561a378b9f43a6854e6c85a3c1c7ba6bdaa19f0d8507cd550f8245ae2  credentialAtomicQueryV3Universal
+49e27dd8fa09c55399db0344529cd5b8ffcd0f3b44b4fe00346de808881e1405  linkedMultiQuery3
+0cd4520447167cdb2842ff3e21dd90927c62c0ab654f4cb3c0fb5917d1f18718  linkedMultiQuery5
+7c4889a4b25d7c49f58158fcd44ae393b628322f035bb294fb90a9cda64f36fa  linkedMultiQuery
+754dd48550209976f604bbda2784b4cf78a2498566971a6cb35852e1631a8138  stateTransitionV3

@@ -3,6 +3,7 @@ pragma circom 2.1.1;
 include "../../node_modules/circomlib/circuits/mux1.circom";
 include "../../node_modules/circomlib/circuits/comparators.circom";
 include "../../node_modules/circomlib/circuits/eddsaposeidon.circom";
+include "../lib/utils/tags-managing.circom";
 include "../lib/idOwnership.circom";
 include "../lib/utils/idUtils.circom";
 include "../lib/utils/safeOne.circom";
@@ -162,7 +163,7 @@ template checkAuthV3(IdOwnershipLevels, onChainLevels) {
         siblings <== gistMtp,
         oldKey <== gistMtpAuxHi,
         oldValue <== gistMtpAuxHv,
-        isOld0 <== gistMtpNoAux,
+        isOld0 <== ForceBinary()(gistMtpNoAux),
         key <== genesisIDHash,
         value <== state
     );
