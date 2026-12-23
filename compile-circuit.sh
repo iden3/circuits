@@ -51,10 +51,10 @@ compile_and_ts() {
 if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]
 then
     echo "Usage:   $0 CIRCUIT_PATH PTAU_PATH [PRIME]" >&2
-    echo "PRIME is passed to circom --prime; it defaults to bn128." >&2
+    echo "PRIME is passed to circom --prime; it defaults to bls12381." >&2
     echo "The PTAU file must be for the same curve as PRIME." >&2
-    echo "Example: ./compile-circuit.sh example.circom powersOfTau28_hez_final_15.ptau" >&2
-    echo "Example: ./compile-circuit.sh example.circom pot18_bls12381_final.ptau bls12381" >&2
+    echo "Example: ./compile-circuit.sh example.circom pot18_bls12381_final.ptau" >&2
+    echo "Example: ./compile-circuit.sh example.circom powersOfTau28_hez_final_15.ptau bn128" >&2
     exit 1
 fi
 
@@ -62,7 +62,7 @@ set -u
 
 CIRCUIT="$(pwd)/$1"
 PTAU="$(pwd)/$2"
-PRIME="${3:-bn128}"
+PRIME="${3:-bls12381}"
 
 # npm ci
 mkdir -p build

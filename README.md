@@ -72,34 +72,74 @@ Then build the circuit and do the "trusted" setup:
 ./compile-circuit.sh CIRCUIT_PATH PTAU_FILE_PATH [PRIME]
 ```
 
-`PRIME` is optional. It is passed straight to `circom --prime` and defaults to `bn128`.
-The PTAU file must be for the same curve as `PRIME`; the script cannot check this, so a
-mismatch compiles and then fails during `groth16 setup`.
+`PRIME` is optional. It is passed straight to `circom --prime` and defaults to
+`bls12381` on this branch, whose whole subject is the BLS12-381 port, so the walkthroughs
+below pass no third argument. **A BN254 build is still available and must now say
+`bn128` explicitly, but it is deprecated.** The PTAU file must be for the same curve as
+`PRIME`; the script cannot check this, so a mismatch compiles and then fails during
+`groth16 setup`. That is also what a forgotten `bn128` looks like, since no BLS12-381
+ptau will load against a BN254 setup.
 
-PTAU files are git-ignored and none ships with the repo. BN254 uses Hermez's
-`powersOfTau28_hez_final_18.ptau`. BLS12-381 needs a power-18 ptau from the iden3 ceremony
-at [powersoftau-bls12-381](https://github.com/iden3/powersoftau-bls12-381); the examples
-below name `pot28_bls12381_0008_prepared_18.ptau`, a development response prepared for
-phase 2 at power 18, which caps a circuit at 262144 constraints. Substitute whichever file
-you have. The final ceremony output will replace it before release.
+PTAU files are git-ignored and none ships with the repo. Prepared phase-2 files for both
+curves are published by [iden3/snarkjs](https://github.com/iden3/snarkjs), under *Guide >
+Prepare phase 2*, where the BLS12-381 list is marked recommended and the BN128 one
+deprecated. Powers 8 to 27 are offered for either curve:
+
+```bash
+# BLS12-381, power 19, 512k constraints: the file the examples below name
+wget https://circom.info/pot28_bls12381_0008_prepared_19.ptau
+
+# BN254, power 18, 256k constraints
+wget https://circom.info/powersOfTau28_hez_final_18.ptau
+```
+
+A ptau only works with circuits compiled for its curve. The BLS12-381 files come from the
+iden3 ceremony at [powersoftau-bls12-381](https://github.com/iden3/powersoftau-bls12-381)
+and carry 8 contributions, so `pot28_bls12381_0008_prepared_19.ptau` is a development
+response rather than a final one, and the final ceremony output will replace it before
+release. Substitute whichever power fits your circuit.
 
 Examples:
 
 ```bash
-./compile-circuit.sh circuits/authV4.circom ./powersOfTau28_hez_final_18.ptau
-./compile-circuit.sh circuits/stateTransitionV4.circom ./powersOfTau28_hez_final_18.ptau
-./compile-circuit.sh circuits/authV4.circom ./pot28_bls12381_0008_prepared_18.ptau bls12381
+# BLS12-381, the default: no third argument
+./compile-circuit.sh circuits/authV4.circom ./pot28_bls12381_0008_prepared_19.ptau
+./compile-circuit.sh circuits/stateTransitionV4.circom ./pot28_bls12381_0008_prepared_19.ptau
+
+# BN254, which now has to be asked for by name
+./compile-circuit.sh circuits/authV4.circom ./powersOfTau28_hez_final_18.ptau bn128
+./compile-circuit.sh circuits/stateTransitionV4.circom ./powersOfTau28_hez_final_18.ptau bn128
 ```
 
-**Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
-witnesses and verifies Groth16 proofs. Proofs have been generated and verified by hand for
-`authV4`, `authV4-8-32` and `credentialAtomicQueryV4OnChain`;
-`credentialAtomicQueryV4-16-16-64` and `credentialAtomicQueryV4OnChain-16-16-64-16-32` have
-been taken as far as a satisfying witness. None of this is re-run in CI. Inputs for both
-curves come from the Go test-vector generator; see [Generating test
+> [!WARNING]
+> The BN128 (BN254) curve is not considered safe anymore: the improved attacks on its
+> pairing (TNFS) reduce its security from the intended 128 bits to about 100 bits.
+> Starting new projects with this curve is discouraged. The possibility of compiling with
+> the BN128 curve is kept only for backwards compatibility with existing circuits. Use the
+> BLS12-381 curve for new projects.
+
+That backwards compatibility is the whole reason `bn128` survives here: the verifiers
+already deployed on-chain were generated from BN254 R1CS, so the existing circuits must
+keep compiling to byte-identical constraint systems on that curve. See [BN254 constraint
+system must not change](#bn254-constraint-system-must-not-change). Deprecated means do not
+start anything new on it, not that you may change it.
+
+**Note**: `bn128` is therefore still the curve in production while no longer being the
+default, so the two no longer coincide. Nothing that guards that constraint system reads
+this default: `scripts/check-r1cs-identity.sh` and `scripts/record-r1cs-baseline.sh` both
+invoke `circom --prime bn128` directly, and `scripts/compare-r1cs-toolchain.sh` keeps its
+own `bn128` default. Only a hand-run build changes behaviour, so the cost of the flipped
+default is a BN254 artifact built by someone who forgot the third argument.
+
+`bls12381` compiles, sets up, generates witnesses and verifies Groth16 proofs. Proofs have
+been generated and verified by hand for every circuit named in the end-to-end sections
+below: `authV4`, `authV4-8-32`, `credentialAtomicQueryV4`,
+`credentialAtomicQueryV4-16-16-64`, `credentialAtomicQueryV4OnChain` and
+`credentialAtomicQueryV4OnChain-16-16-64-16-32`. None of this is re-run in CI. Inputs for
+both curves come from the Go test-vector generator; see [Generating test
 vectors](#generating-test-vectors). Any other prime is rejected at compile time by
-circomlib's `CURVE_ID()`. The identifier layout is resolved, so `./generate.sh` works on
-either curve given a matching ptau.
+circomlib's `CURVE_ID()`. The identifier layout is resolved, so
+`./generate.sh` works on either curve given a matching ptau.
 
 ## Generating test vectors
 
@@ -174,50 +214,22 @@ python3 -I scripts/check-depth-profiles.py testvectorgen testdata-bls12381 v4-16
 
 ## End-to-end example: proving `authV4` and `authV4-8-32`
 
-The whole path from a clean checkout to a verified proof, on either curve. The BN254 part
-does `authV4` alone; the BLS12-381 part does `authV4` and `authV4-8-32` together. Circuits
-differ only in how their input is produced; `credentialAtomicQueryV4OnChain` follows in the next
-section. BN254 builds land in `build/<circuit>/`, BLS12-381 builds in
-`build/bls12-381/<circuit>/`.
+The whole path from a clean checkout to a verified proof. This section and the two below
+are all on BLS12-381. Every build lands in `build/<circuit>/`, which is also where a BN254
+build of the same circuit goes, so compiling one curve replaces the other curve's build.
 
-### On BN254
-
-The Go test-vector generator produces the inputs. The `.inputs` object of any fixture is a
-valid `input.json`:
-
-```bash
-npm ci
-cd testvectorgen && go test ./... && cd ..     # writes the git-ignored fixtures
-
-./compile-circuit.sh circuits/authV4.circom ./powersOfTau28_hez_final_18.ptau
-jq '.inputs' testvectorgen/auth/testdata/userID_genesis.json > build/authV4/input.json
-./generate.sh authV4
-```
-
-`generate.sh` runs `snarkjs groth16 fullprove` and then verifies the proof it produced. The
-three public signals land in `build/authV4/public.json` and must match the fixture's
-`expOut` as a set. The circuit writes them in the order `userID, challenge, gistRoot`,
-while `expOut` lists `userID, gistRoot, challenge`, so compare the values rather than the
-positions:
-
-```bash
-cat build/authV4/public.json
-jq -c '.expOut' testvectorgen/auth/testdata/userID_genesis.json
-```
-
-### On BLS12-381
-
-The same path, with the generator pointed at the other curve. This does `authV4` and
-`authV4-8-32` together, since the second is the first at shallower depths:
+This section does `authV4` and `authV4-8-32` together, since the second is the first at
+shallower depths:
 
 | circuit | idOwnershipLevels | onChainLevels | `TESTVECTOR_PROFILE` |
 |---|---|---|---|
 | `authV4` | 40 | 64 | unset |
 | `authV4-8-32` | 8 | 32 | `authV4-8-32` |
 
-Each circuit takes its input from the profile that matches it. No truncation step is
-needed, unlike the `credentialAtomicQueryV4OnChain` pair below, because the generator pads
-to the depths the profile names.
+The Go test-vector generator produces the inputs, and the `.inputs` object of any fixture
+is a valid `input.json`. Each circuit takes its input from the profile that matches it. No
+truncation step is needed, unlike the `credentialAtomicQueryV4OnChain` pair below, because
+the generator pads to the depths the profile names.
 
 ```bash
 npm ci
@@ -226,47 +238,39 @@ TESTVECTOR_CURVE=bls12381 go test ./auth/...
 TESTVECTOR_CURVE=bls12381 TESTVECTOR_PROFILE=authV4-8-32 go test ./auth/...
 cd ..
 
-mkdir -p build/bls12-381
-cd build/bls12-381
-../../compile-circuit.sh ../../circuits/authV4.circom \
-    ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-../../compile-circuit.sh ../../circuits/authV4-8-32.circom \
-    ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-mv build/authV4 build/authV4-8-32 .            # see note below
-rmdir build
-cd ../..
+./compile-circuit.sh circuits/authV4.circom ./pot28_bls12381_0008_prepared_19.ptau
+./compile-circuit.sh circuits/authV4-8-32.circom ./pot28_bls12381_0008_prepared_19.ptau
 
 jq '.inputs' testvectorgen/auth/testdata-bls12381/userID_genesis.json \
-  > build/bls12-381/authV4/input.json
+  > build/authV4/input.json
 jq '.inputs' testvectorgen/auth/testdata-bls12381/authV4-8-32/userID_genesis.json \
-  > build/bls12-381/authV4-8-32/input.json
+  > build/authV4-8-32/input.json
 
-./generate.sh bls12-381/authV4
-./generate.sh bls12-381/authV4-8-32
-diff build/bls12-381/authV4/public.json build/bls12-381/authV4-8-32/public.json
+./generate.sh authV4
+./generate.sh authV4-8-32
+diff build/authV4/public.json build/authV4-8-32/public.json
 ```
 
-Compile from a sub-directory and move the result, as above. `compile-circuit.sh` names its
-output directory after the circuit basename, so compiling from the repository root would
-overwrite the BN254 builds.
+`generate.sh` runs `snarkjs groth16 fullprove` and then verifies the proof it produced.
 
 The two circuits describe the same identity, so the `diff` must be empty: an empty diff is
 the check that the shallower depths lost nothing. Both sets of public signals must also
-match the fixture's `expOut` as a set, with the same ordering caveat as on BN254. The two
-fixtures carry identical `expOut` and differ only in their sibling arrays, 40 against 8 and
-64 against 32.
+match the fixture's `expOut` as a set. The circuit writes its three signals in the order
+`userID, challenge, gistRoot` while `expOut` lists `userID, gistRoot, challenge`, so
+compare the values rather than the positions. The two fixtures carry identical `expOut` and
+differ only in their sibling arrays, 40 against 8 and 64 against 32.
 
 ```bash
-cat build/bls12-381/authV4-8-32/public.json
+cat build/authV4-8-32/public.json
 jq -c '.expOut' testvectorgen/auth/testdata-bls12381/authV4-8-32/userID_genesis.json
 ```
 
-Measured on this branch: `authV4` compiles to 51,517 non-linear constraints on
-`bls12381`, `authV4-8-32` to 27,261, and both proofs verify.
+Measured on this branch: `authV4` compiles to 51,517 non-linear constraints on `bls12381`,
+`authV4-8-32` to 27,261, and both proofs verify.
 
 ## End-to-end example: proving `credentialAtomicQueryV4OnChain`
 
-Same shape as `authV4`, with two wrinkles. Two parameterizations of this circuit are
+Same shape as `authV4`, with one wrinkle. Two parameterizations of this circuit are
 committed, and they differ only in merkle-tree depths:
 
 | circuit | issuerLevels | claimLevels | maxValueArraySize | idOwnershipLevels | onChainLevels |
@@ -292,16 +296,17 @@ TRUNCATE='
 A correct pair of inputs yields identical public signals from both circuits. That equality
 is the check that the truncation lost nothing.
 
-### On BN254
-
 ```bash
 npm ci
-cd testvectorgen && go test ./... && cd ..
+cd testvectorgen && TESTVECTOR_CURVE=bls12381 go test ./credentials/onchain/v4/... && cd ..
 
-./compile-circuit.sh circuits/credentialAtomicQueryV4OnChain.circom ./powersOfTau28_hez_final_18.ptau
-./compile-circuit.sh circuits/credentialAtomicQueryV4OnChain-16-16-64-16-32.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/credentialAtomicQueryV4OnChain.circom \
+    ./pot28_bls12381_0008_prepared_19.ptau
+./compile-circuit.sh circuits/credentialAtomicQueryV4OnChain-16-16-64-16-32.circom \
+    ./pot28_bls12381_0008_prepared_19.ptau
 
-jq '.inputs' testvectorgen/credentials/onchain/v4/testdata/sig/claimNonMerklized.json \
+jq '.inputs' \
+  testvectorgen/credentials/onchain/v4/testdata-bls12381/sig/claimNonMerklized.json \
   > build/credentialAtomicQueryV4OnChain/input.json
 jq "$TRUNCATE" build/credentialAtomicQueryV4OnChain/input.json \
   > build/credentialAtomicQueryV4OnChain-16-16-64-16-32/input.json
@@ -312,44 +317,75 @@ diff build/credentialAtomicQueryV4OnChain/public.json \
      build/credentialAtomicQueryV4OnChain-16-16-64-16-32/public.json
 ```
 
-Most fixtures under `testvectorgen/credentials/onchain/v4/testdata/` work as a source,
-but not all: a few are built to fail the circuit on purpose, such as
+The profile directory holds the same 29 fixtures as the default one. Most of them work as
+a source, but not all: a few are built to fail the circuit on purpose, such as
 `revoked_claim_with_revocation_check.json`, whose `desc` says so.
 `sig/claimNonMerklized.json` is used here because it is a plain non-merklized claim, the
 shortest path to a verified proof.
 
-### On BLS12-381
+## End-to-end example: proving `credentialAtomicQueryV4`
 
-Identical to BN254 but for the generator's curve and the fixture directory. Both
-directories now hold the same 29 fixtures, the deliberately-failing ones included, so the
-caveat above applies here too. `sig/claimNonMerklized.json` is used here to match the BN254
-walkthrough:
+The off-chain pair. Two parameterizations of one circuit, differing only in merkle-tree
+depths:
+
+| circuit | issuerLevels | claimLevels | maxValueArraySize | `TESTVECTOR_PROFILE` |
+|---|---|---|---|---|
+| `credentialAtomicQueryV4` | 40 | 32 | 64 | unset |
+| `credentialAtomicQueryV4-16-16-64` | 16 | 16 | 64 | `v4-16-16-64` |
+
+Each circuit takes its input from the profile that matches it, so this pair needs no
+truncation step. It follows the `authV4` route above rather than the
+`credentialAtomicQueryV4OnChain` one. There is no GIST tree off-chain, so the profile's
+gist depth goes unused.
 
 ```bash
 npm ci
-cd testvectorgen && TESTVECTOR_CURVE=bls12381 go test ./credentials/onchain/v4/... && cd ..
+cd testvectorgen
+TESTVECTOR_CURVE=bls12381 go test ./credentials/v4/...
+TESTVECTOR_CURVE=bls12381 TESTVECTOR_PROFILE=v4-16-16-64 go test ./credentials/v4/...
+cd ..
 
-mkdir -p build/bls12-381
-cd build/bls12-381
-../../compile-circuit.sh ../../circuits/credentialAtomicQueryV4OnChain.circom \
-    ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-../../compile-circuit.sh ../../circuits/credentialAtomicQueryV4OnChain-16-16-64-16-32.circom \
-    ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-mv build/credentialAtomicQueryV4OnChain build/credentialAtomicQueryV4OnChain-16-16-64-16-32 .
-rmdir build
-cd ../..
+./compile-circuit.sh circuits/credentialAtomicQueryV4.circom \
+    ./pot28_bls12381_0008_prepared_19.ptau
+./compile-circuit.sh circuits/credentialAtomicQueryV4-16-16-64.circom \
+    ./pot28_bls12381_0008_prepared_19.ptau
 
 jq '.inputs' \
-  testvectorgen/credentials/onchain/v4/testdata-bls12381/sig/claimNonMerklized.json \
-  > build/bls12-381/credentialAtomicQueryV4OnChain/input.json
-jq "$TRUNCATE" build/bls12-381/credentialAtomicQueryV4OnChain/input.json \
-  > build/bls12-381/credentialAtomicQueryV4OnChain-16-16-64-16-32/input.json
+  testvectorgen/credentials/v4/testdata-bls12381/sig/claimNonMerklized.json \
+  > build/credentialAtomicQueryV4/input.json
+jq '.inputs' \
+  testvectorgen/credentials/v4/testdata-bls12381/v4-16-16-64/sig/claimNonMerklized.json \
+  > build/credentialAtomicQueryV4-16-16-64/input.json
 
-./generate.sh bls12-381/credentialAtomicQueryV4OnChain
-./generate.sh bls12-381/credentialAtomicQueryV4OnChain-16-16-64-16-32
-diff build/bls12-381/credentialAtomicQueryV4OnChain/public.json \
-     build/bls12-381/credentialAtomicQueryV4OnChain-16-16-64-16-32/public.json
+./generate.sh credentialAtomicQueryV4
+./generate.sh credentialAtomicQueryV4-16-16-64
+diff build/credentialAtomicQueryV4/public.json \
+     build/credentialAtomicQueryV4-16-16-64/public.json
 ```
+
+The two fixtures describe the same claim and carry identical `expOut`, differing only in
+their sibling arrays, 40 against 16 and 32 against 16. The `diff` must therefore be empty:
+an empty diff is the check that the shallower depths lost nothing.
+
+Each circuit emits 83 public signals, and they must match the fixture's `expOut` as a set.
+The orders differ here as they do for `credentialAtomicQueryV4OnChain`, so compare the
+values rather than the positions. `expOut` nests the 64-element `value` array, so flatten
+it first:
+
+```bash
+F=testvectorgen/credentials/v4/testdata-bls12381/sig/claimNonMerklized.json
+diff <(jq -r '.[]' build/credentialAtomicQueryV4/public.json | sort) \
+     <(jq -r '[.expOut|to_entries[]|.value]|flatten|.[]|tostring' "$F" | sort)
+```
+
+Each profile directory holds 33 fixtures, 17 under `sig/` and 16 under `mtp/`. Two of them
+fail the circuit on purpose, `revoked_claim_with_revocation_check.json` in each branch,
+whose `desc` says so. `sig/claimNonMerklized.json` is used here because it is a plain
+non-merklized claim, the same choice as in the section above.
+
+Measured on this branch: `credentialAtomicQueryV4` compiles to 61,859 non-linear
+constraints on `bls12381`, `credentialAtomicQueryV4-16-16-64` to 39,603, and both proofs
+verify.
 
 ## Work with `s3_util.js` script
 
