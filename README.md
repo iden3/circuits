@@ -86,15 +86,15 @@ you have. The final ceremony output will replace it before release.
 Examples:
 
 ```bash
-./compile-circuit.sh circuits/authV3.circom ./powersOfTau28_hez_final_18.ptau
-./compile-circuit.sh circuits/stateTransitionV3.circom ./powersOfTau28_hez_final_18.ptau
-./compile-circuit.sh circuits/authV3.circom ./pot28_bls12381_0008_prepared_18.ptau bls12381
+./compile-circuit.sh circuits/authV4.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/stateTransitionV4.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/authV4.circom ./pot28_bls12381_0008_prepared_18.ptau bls12381
 ```
 
 **Note**: `bn128` is the production curve. `bls12381` compiles, sets up, generates
 witnesses and verifies Groth16 proofs. Proofs have been generated and verified by hand for
-`authV3`, `authV3-8-32` and `credentialAtomicQueryV3OnChain`;
-`credentialAtomicQueryV3-16-16-64` and `credentialAtomicQueryV3OnChain-16-16-64-16-32` have
+`authV4`, `authV4-8-32` and `credentialAtomicQueryV4OnChain`;
+`credentialAtomicQueryV4-16-16-64` and `credentialAtomicQueryV4OnChain-16-16-64-16-32` have
 been taken as far as a satisfying witness. None of this is re-run in CI. Inputs for both
 curves come from the Go test-vector generator; see [Generating test
 vectors](#generating-test-vectors). Any other prime is rejected at compile time by
@@ -119,7 +119,7 @@ cannot quietly fall back to BN254.
 
 The `.inputs` object of any fixture is a valid `input.json`, and its `expOut` holds the
 public signals the circuit must produce. Compare them as sets. `expOut` is an object whose
-key order is the generator's, and for `credentialAtomicQueryV3OnChain` that order differs
+key order is the generator's, and for `credentialAtomicQueryV4OnChain` that order differs
 from the order the circuit writes into `public.json`, so a positional diff of the two
 reports a mismatch that is not one.
 
@@ -142,15 +142,15 @@ circuits declare.
 
 | `TESTVECTOR_PROFILE` | identity / gist / claim | circuits it feeds |
 |---|---|---|
-| unset | 40 / 64 / 32 | `authV3`, `credentialAtomicQueryV3`, `credentialAtomicQueryV3OnChain`, `credentialAtomicQueryV3Universal` |
-| `authV3-8-32` | 8 / 32 / 32 | `authV3-8-32` |
-| `v3-16-16-64` | 16 / 32 / 16 | `credentialAtomicQueryV3-16-16-64`, `credentialAtomicQueryV3Universal-16-16-64` |
-| `v3-16-16-64-16-32` | 16 / 32 / 16 | `credentialAtomicQueryV3OnChain-16-16-64-16-32` |
+| unset | 40 / 64 / 32 | `authV4`, `credentialAtomicQueryV4`, `credentialAtomicQueryV4OnChain`, `credentialAtomicQueryV4Universal` |
+| `authV4-8-32` | 8 / 32 / 32 | `authV4-8-32` |
+| `v4-16-16-64` | 16 / 32 / 16 | `credentialAtomicQueryV4-16-16-64`, `credentialAtomicQueryV4Universal-16-16-64` |
+| `v4-16-16-64-16-32` | 16 / 32 / 16 | `credentialAtomicQueryV4OnChain-16-16-64-16-32` |
 
 ```bash
 cd testvectorgen
-TESTVECTOR_CURVE=bls12381 TESTVECTOR_PROFILE=v3-16-16-64-16-32 go test ./...
-# -> testdata-bls12381/v3-16-16-64-16-32/ under each generator package
+TESTVECTOR_CURVE=bls12381 TESTVECTOR_PROFILE=v4-16-16-64-16-32 go test ./...
+# -> testdata-bls12381/v4-16-16-64-16-32/ under each generator package
 ```
 
 A profile writes to a subdirectory of the curve's directory, so the default path keeps
@@ -158,7 +158,7 @@ no extra element and the mocha suite still finds its fixtures. An unrecognised n
 hard error naming the accepted ones.
 
 A circuit ignores the depths of trees it does not use, which is why two profiles share a
-triple: `v3-16-16-64` circuits have no GIST, so their gist depth is arbitrary.
+triple: `v4-16-16-64` circuits have no GIST, so their gist depth is arbitrary.
 
 Every package emits a set under every profile, including packages whose circuit has no
 parameterization at that profile. Use the directory whose profile matches the circuit you
@@ -169,14 +169,14 @@ declares `claimLevels` 32, so it pads to 32 under every profile.
 tails shortened and nothing else changed:
 
 ```bash
-python3 -I scripts/check-depth-profiles.py testvectorgen testdata-bls12381 v3-16-16-64
+python3 -I scripts/check-depth-profiles.py testvectorgen testdata-bls12381 v4-16-16-64
 ```
 
-## End-to-end example: proving `authV3` and `authV3-8-32`
+## End-to-end example: proving `authV4` and `authV4-8-32`
 
 The whole path from a clean checkout to a verified proof, on either curve. The BN254 part
-does `authV3` alone; the BLS12-381 part does `authV3` and `authV3-8-32` together. Circuits
-differ only in how their input is produced; `credentialAtomicQueryV3OnChain` follows in the next
+does `authV4` alone; the BLS12-381 part does `authV4` and `authV4-8-32` together. Circuits
+differ only in how their input is produced; `credentialAtomicQueryV4OnChain` follows in the next
 section. BN254 builds land in `build/<circuit>/`, BLS12-381 builds in
 `build/bls12-381/<circuit>/`.
 
@@ -189,61 +189,61 @@ valid `input.json`:
 npm ci
 cd testvectorgen && go test ./... && cd ..     # writes the git-ignored fixtures
 
-./compile-circuit.sh circuits/authV3.circom ./powersOfTau28_hez_final_18.ptau
-jq '.inputs' testvectorgen/auth/testdata/userID_genesis.json > build/authV3/input.json
-./generate.sh authV3
+./compile-circuit.sh circuits/authV4.circom ./powersOfTau28_hez_final_18.ptau
+jq '.inputs' testvectorgen/auth/testdata/userID_genesis.json > build/authV4/input.json
+./generate.sh authV4
 ```
 
 `generate.sh` runs `snarkjs groth16 fullprove` and then verifies the proof it produced. The
-three public signals land in `build/authV3/public.json` and must match the fixture's
+three public signals land in `build/authV4/public.json` and must match the fixture's
 `expOut` as a set. The circuit writes them in the order `userID, challenge, gistRoot`,
 while `expOut` lists `userID, gistRoot, challenge`, so compare the values rather than the
 positions:
 
 ```bash
-cat build/authV3/public.json
+cat build/authV4/public.json
 jq -c '.expOut' testvectorgen/auth/testdata/userID_genesis.json
 ```
 
 ### On BLS12-381
 
-The same path, with the generator pointed at the other curve. This does `authV3` and
-`authV3-8-32` together, since the second is the first at shallower depths:
+The same path, with the generator pointed at the other curve. This does `authV4` and
+`authV4-8-32` together, since the second is the first at shallower depths:
 
 | circuit | idOwnershipLevels | onChainLevels | `TESTVECTOR_PROFILE` |
 |---|---|---|---|
-| `authV3` | 40 | 64 | unset |
-| `authV3-8-32` | 8 | 32 | `authV3-8-32` |
+| `authV4` | 40 | 64 | unset |
+| `authV4-8-32` | 8 | 32 | `authV4-8-32` |
 
 Each circuit takes its input from the profile that matches it. No truncation step is
-needed, unlike the `credentialAtomicQueryV3OnChain` pair below, because the generator pads
+needed, unlike the `credentialAtomicQueryV4OnChain` pair below, because the generator pads
 to the depths the profile names.
 
 ```bash
 npm ci
 cd testvectorgen
 TESTVECTOR_CURVE=bls12381 go test ./auth/...
-TESTVECTOR_CURVE=bls12381 TESTVECTOR_PROFILE=authV3-8-32 go test ./auth/...
+TESTVECTOR_CURVE=bls12381 TESTVECTOR_PROFILE=authV4-8-32 go test ./auth/...
 cd ..
 
 mkdir -p build/bls12-381
 cd build/bls12-381
-../../compile-circuit.sh ../../circuits/authV3.circom \
+../../compile-circuit.sh ../../circuits/authV4.circom \
     ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-../../compile-circuit.sh ../../circuits/authV3-8-32.circom \
+../../compile-circuit.sh ../../circuits/authV4-8-32.circom \
     ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-mv build/authV3 build/authV3-8-32 .            # see note below
+mv build/authV4 build/authV4-8-32 .            # see note below
 rmdir build
 cd ../..
 
 jq '.inputs' testvectorgen/auth/testdata-bls12381/userID_genesis.json \
-  > build/bls12-381/authV3/input.json
-jq '.inputs' testvectorgen/auth/testdata-bls12381/authV3-8-32/userID_genesis.json \
-  > build/bls12-381/authV3-8-32/input.json
+  > build/bls12-381/authV4/input.json
+jq '.inputs' testvectorgen/auth/testdata-bls12381/authV4-8-32/userID_genesis.json \
+  > build/bls12-381/authV4-8-32/input.json
 
-./generate.sh bls12-381/authV3
-./generate.sh bls12-381/authV3-8-32
-diff build/bls12-381/authV3/public.json build/bls12-381/authV3-8-32/public.json
+./generate.sh bls12-381/authV4
+./generate.sh bls12-381/authV4-8-32
+diff build/bls12-381/authV4/public.json build/bls12-381/authV4-8-32/public.json
 ```
 
 Compile from a sub-directory and move the result, as above. `compile-circuit.sh` names its
@@ -257,22 +257,22 @@ fixtures carry identical `expOut` and differ only in their sibling arrays, 40 ag
 64 against 32.
 
 ```bash
-cat build/bls12-381/authV3-8-32/public.json
-jq -c '.expOut' testvectorgen/auth/testdata-bls12381/authV3-8-32/userID_genesis.json
+cat build/bls12-381/authV4-8-32/public.json
+jq -c '.expOut' testvectorgen/auth/testdata-bls12381/authV4-8-32/userID_genesis.json
 ```
 
-Measured on this branch: `authV3` compiles to 51,517 non-linear constraints on
-`bls12381`, `authV3-8-32` to 27,261, and both proofs verify.
+Measured on this branch: `authV4` compiles to 51,517 non-linear constraints on
+`bls12381`, `authV4-8-32` to 27,261, and both proofs verify.
 
-## End-to-end example: proving `credentialAtomicQueryV3OnChain`
+## End-to-end example: proving `credentialAtomicQueryV4OnChain`
 
-Same shape as `authV3`, with two wrinkles. Two parameterizations of this circuit are
+Same shape as `authV4`, with two wrinkles. Two parameterizations of this circuit are
 committed, and they differ only in merkle-tree depths:
 
 | circuit | issuerLevels | claimLevels | maxValueArraySize | idOwnershipLevels | onChainLevels |
 |---|---|---|---|---|---|
-| `credentialAtomicQueryV3OnChain` | 40 | 32 | 64 | 40 | 64 |
-| `credentialAtomicQueryV3OnChain-16-16-64-16-32` | 16 | 16 | 64 | 16 | 32 |
+| `credentialAtomicQueryV4OnChain` | 40 | 32 | 64 | 40 | 64 |
+| `credentialAtomicQueryV4OnChain-16-16-64-16-32` | 16 | 16 | 64 | 16 | 32 |
 
 One semantic vector therefore serves both. Generate it at the larger depths, then truncate
 the sibling arrays for the smaller circuit. That is only valid when every dropped sibling
@@ -298,21 +298,21 @@ is the check that the truncation lost nothing.
 npm ci
 cd testvectorgen && go test ./... && cd ..
 
-./compile-circuit.sh circuits/credentialAtomicQueryV3OnChain.circom ./powersOfTau28_hez_final_18.ptau
-./compile-circuit.sh circuits/credentialAtomicQueryV3OnChain-16-16-64-16-32.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/credentialAtomicQueryV4OnChain.circom ./powersOfTau28_hez_final_18.ptau
+./compile-circuit.sh circuits/credentialAtomicQueryV4OnChain-16-16-64-16-32.circom ./powersOfTau28_hez_final_18.ptau
 
-jq '.inputs' testvectorgen/credentials/onchain/v3/testdata/sig/claimNonMerklized.json \
-  > build/credentialAtomicQueryV3OnChain/input.json
-jq "$TRUNCATE" build/credentialAtomicQueryV3OnChain/input.json \
-  > build/credentialAtomicQueryV3OnChain-16-16-64-16-32/input.json
+jq '.inputs' testvectorgen/credentials/onchain/v4/testdata/sig/claimNonMerklized.json \
+  > build/credentialAtomicQueryV4OnChain/input.json
+jq "$TRUNCATE" build/credentialAtomicQueryV4OnChain/input.json \
+  > build/credentialAtomicQueryV4OnChain-16-16-64-16-32/input.json
 
-./generate.sh credentialAtomicQueryV3OnChain
-./generate.sh credentialAtomicQueryV3OnChain-16-16-64-16-32
-diff build/credentialAtomicQueryV3OnChain/public.json \
-     build/credentialAtomicQueryV3OnChain-16-16-64-16-32/public.json
+./generate.sh credentialAtomicQueryV4OnChain
+./generate.sh credentialAtomicQueryV4OnChain-16-16-64-16-32
+diff build/credentialAtomicQueryV4OnChain/public.json \
+     build/credentialAtomicQueryV4OnChain-16-16-64-16-32/public.json
 ```
 
-Most fixtures under `testvectorgen/credentials/onchain/v3/testdata/` work as a source,
+Most fixtures under `testvectorgen/credentials/onchain/v4/testdata/` work as a source,
 but not all: a few are built to fail the circuit on purpose, such as
 `revoked_claim_with_revocation_check.json`, whose `desc` says so.
 `sig/claimNonMerklized.json` is used here because it is a plain non-merklized claim, the
@@ -327,28 +327,28 @@ walkthrough:
 
 ```bash
 npm ci
-cd testvectorgen && TESTVECTOR_CURVE=bls12381 go test ./credentials/onchain/v3/... && cd ..
+cd testvectorgen && TESTVECTOR_CURVE=bls12381 go test ./credentials/onchain/v4/... && cd ..
 
 mkdir -p build/bls12-381
 cd build/bls12-381
-../../compile-circuit.sh ../../circuits/credentialAtomicQueryV3OnChain.circom \
+../../compile-circuit.sh ../../circuits/credentialAtomicQueryV4OnChain.circom \
     ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-../../compile-circuit.sh ../../circuits/credentialAtomicQueryV3OnChain-16-16-64-16-32.circom \
+../../compile-circuit.sh ../../circuits/credentialAtomicQueryV4OnChain-16-16-64-16-32.circom \
     ../../pot28_bls12381_0008_prepared_18.ptau bls12381
-mv build/credentialAtomicQueryV3OnChain build/credentialAtomicQueryV3OnChain-16-16-64-16-32 .
+mv build/credentialAtomicQueryV4OnChain build/credentialAtomicQueryV4OnChain-16-16-64-16-32 .
 rmdir build
 cd ../..
 
 jq '.inputs' \
-  testvectorgen/credentials/onchain/v3/testdata-bls12381/sig/claimNonMerklized.json \
-  > build/bls12-381/credentialAtomicQueryV3OnChain/input.json
-jq "$TRUNCATE" build/bls12-381/credentialAtomicQueryV3OnChain/input.json \
-  > build/bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32/input.json
+  testvectorgen/credentials/onchain/v4/testdata-bls12381/sig/claimNonMerklized.json \
+  > build/bls12-381/credentialAtomicQueryV4OnChain/input.json
+jq "$TRUNCATE" build/bls12-381/credentialAtomicQueryV4OnChain/input.json \
+  > build/bls12-381/credentialAtomicQueryV4OnChain-16-16-64-16-32/input.json
 
-./generate.sh bls12-381/credentialAtomicQueryV3OnChain
-./generate.sh bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32
-diff build/bls12-381/credentialAtomicQueryV3OnChain/public.json \
-     build/bls12-381/credentialAtomicQueryV3OnChain-16-16-64-16-32/public.json
+./generate.sh bls12-381/credentialAtomicQueryV4OnChain
+./generate.sh bls12-381/credentialAtomicQueryV4OnChain-16-16-64-16-32
+diff build/bls12-381/credentialAtomicQueryV4OnChain/public.json \
+     build/bls12-381/credentialAtomicQueryV4OnChain-16-16-64-16-32/public.json
 ```
 
 ## Work with `s3_util.js` script

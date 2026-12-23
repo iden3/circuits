@@ -22,7 +22,7 @@ const (
 	timestamp = "1642074362"
 )
 
-type AuthV3Inputs struct {
+type AuthV4Inputs struct {
 	UserGenesisID               string      `json:"genesisID"`
 	Nonce                       string      `json:"profileNonce"`
 	UserAuthClaim               *core.Claim `json:"authClaim"`
@@ -46,16 +46,16 @@ type AuthV3Inputs struct {
 	GistMtpNoAux                string      `json:"gistMtpNoAux"`
 }
 
-type AuthV3Outputs struct {
+type AuthV4Outputs struct {
 	ID        string `json:"userID"`
 	GistRoot  string `json:"gistRoot"`
 	Challenge string `json:"challenge"`
 }
 
-type TestDataAuthV3 struct {
+type TestDataAuthV4 struct {
 	Desc string        `json:"desc"`
-	In   AuthV3Inputs  `json:"inputs"`
-	Out  AuthV3Outputs `json:"expOut"`
+	In   AuthV4Inputs  `json:"inputs"`
+	Out  AuthV4Outputs `json:"expOut"`
 }
 
 func Test_UserID_Subject(t *testing.T) {
@@ -158,7 +158,7 @@ func generateAuthTestData(t *testing.T, profile, genesis, isSecondAuthClaim bool
 	gistRoot := gisTree.Root()
 	gistProof, gistNodAux := utils.PrepareProof(gistProofRaw, utils.GistLevels)
 
-	inputs := AuthV3Inputs{
+	inputs := AuthV4Inputs{
 		UserGenesisID:               user.ID.BigInt().String(),
 		Nonce:                       nonce.String(),
 		UserAuthClaim:               user.AuthClaim,
@@ -182,13 +182,13 @@ func generateAuthTestData(t *testing.T, profile, genesis, isSecondAuthClaim bool
 		GistMtpNoAux:                gistNodAux.NoAux,
 	}
 
-	out := AuthV3Outputs{
+	out := AuthV4Outputs{
 		ID:        userProfile.BigInt().String(),
 		Challenge: challenge.String(),
 		GistRoot:  gistRoot.BigInt().String(),
 	}
 
-	json, err := json2.Marshal(TestDataAuthV3{
+	json, err := json2.Marshal(TestDataAuthV4{
 		desc,
 		inputs,
 		out,

@@ -7,12 +7,12 @@ include "../lib/query/comparators.circom";
 include "../lib/query/query.circom";
 include "../lib/utils/idUtils.circom";
 include "../lib/utils/spongeHash.circom";
-include "../offchain/credentialAtomicQueryV3OffChain.circom";
+include "../offchain/credentialAtomicQueryV4OffChain.circom";
 include "../lib/utils/queryHash.circom";
 include "../lib/utils/tags-managing.circom";
 
 /**
-credentialAtomicQueryV3Universal.circom - query claim value and verify claim issuer signature or mtp, and query hash
+credentialAtomicQueryV4Universal.circom - query claim value and verify claim issuer signature or mtp, and query hash
 
 issuerLevels - Merkle tree depth level for claims issued by the issuer
 claimLevels - Merkle tree depth level for claim JSON-LD document
@@ -20,7 +20,7 @@ maxValueArraySize - Number of elements in comparison array for in/notin operatio
 comparison ["1", "2", "3"]
 */
 
-template credentialAtomicQueryV3Universal(issuerLevels, claimLevels, maxValueArraySize) {
+template credentialAtomicQueryV4Universal(issuerLevels, claimLevels, maxValueArraySize) {
     // userID outputsignal will be assigned with ProfileID SelectProfile(UserGenesisID, nonce)
     // unless nonce =  = 0, in which case userID will be assigned with userGenesisID
     signal output userID;
@@ -128,7 +128,7 @@ template credentialAtomicQueryV3Universal(issuerLevels, claimLevels, maxValueArr
     // Claim checks
     /////////////////////////////////////////////////////////////////
     
-    (merklized, userID, issuerState, linkID, nullifier, operatorOutput) <== credentialAtomicQueryV3OffChain(issuerLevels, claimLevels, maxValueArraySize)(
+    (merklized, userID, issuerState, linkID, nullifier, operatorOutput) <== credentialAtomicQueryV4OffChain(issuerLevels, claimLevels, maxValueArraySize)(
     proofType <== proofType,
     requestID <== requestID,
     userGenesisID <== userGenesisID,

@@ -4,16 +4,16 @@ include "../../node_modules/circomlib/circuits/bitify.circom";
 include "../../node_modules/circomlib/circuits/comparators.circom";
 include "../../node_modules/circomlib/circuits/poseidon.circom";
 include "../lib/query/comparators.circom";
-include "../auth/authV3.circom";
+include "../auth/authV4.circom";
 include "../lib/query/query.circom";
 include "../lib/utils/idUtils.circom";
 include "../lib/utils/spongeHash.circom";
-include "../offchain/credentialAtomicQueryV3OffChain.circom";
+include "../offchain/credentialAtomicQueryV4OffChain.circom";
 include "../lib/utils/queryHash.circom";
 include "../lib/utils/tags-managing.circom";
 
 /**
-credentialAtomicQueryV3OnChain.circom - query claim value and verify claim issuer signature or mtp:
+credentialAtomicQueryV4OnChain.circom - query claim value and verify claim issuer signature or mtp:
 
 checks:
 - identity ownership
@@ -31,7 +31,7 @@ maxValueArraySize - Number of elements in comparison array for in/notin operatio
 comparison ["1", "2", "3"]
 onChainLevels - Merkle tree depth level for Auth claim on-chain
 */
-template credentialAtomicQueryV3OnChain(issuerLevels, claimLevels, maxValueArraySize, idOwnershipLevels, onChainLevels) {
+template credentialAtomicQueryV4OnChain(issuerLevels, claimLevels, maxValueArraySize, idOwnershipLevels, onChainLevels) {
     // userID output signal will be assigned with ProfileID SelectProfile(UserGenesisID, nonce)
     // unless nonce == 0, in which case userID will be assigned with userGenesisID
     signal output userID;
@@ -160,7 +160,7 @@ template credentialAtomicQueryV3OnChain(issuerLevels, claimLevels, maxValueArray
     // Modifier/Computation Operator output ($sd, $nullify)
     signal output operatorOutput;
 
-    // Enabled/disable checkAuthV3 verification
+    // Enabled/disable checkAuthV4 verification
     signal input isBJJAuthEnabled;
 
     // flag indicates if merklized flag set in issuer claim (if set MTP is used to verify that
@@ -178,7 +178,7 @@ template credentialAtomicQueryV3OnChain(issuerLevels, claimLevels, maxValueArray
 
     ForceEqualIfEnabled()(NOT()(safeIsBJJAuthEnabled), [profileNonce, 0]);
 
-    checkAuthV3(idOwnershipLevels, onChainLevels)(
+    checkAuthV4(idOwnershipLevels, onChainLevels)(
         safeIsBJJAuthEnabled, // enabled
         userGenesisID,
         userState, // user state
@@ -206,7 +206,7 @@ template credentialAtomicQueryV3OnChain(issuerLevels, claimLevels, maxValueArray
     // Claim checks
     /////////////////////////////////////////////////////////////////
 
-    (merklized, userID, issuerState, linkID, nullifier, operatorOutput) <== credentialAtomicQueryV3OffChain(issuerLevels, claimLevels, maxValueArraySize)(
+    (merklized, userID, issuerState, linkID, nullifier, operatorOutput) <== credentialAtomicQueryV4OffChain(issuerLevels, claimLevels, maxValueArraySize)(
         proofType <== proofType,
         requestID <== requestID,
         userGenesisID <== userGenesisID,

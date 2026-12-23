@@ -5,7 +5,7 @@ include "../../node_modules/circomlib/circuits/mux1.circom";
 include "../../node_modules/circomlib/circuits/mux4.circom";
 include "../../node_modules/circomlib/circuits/bitify.circom";
 include "../../node_modules/circomlib/circuits/comparators.circom";
-include "../auth/authV3.circom";
+include "../auth/authV4.circom";
 include "../lib/linked/linkId.circom";
 include "../lib/query/processQueryWithModifiers.circom";
 include "../lib/utils/nullify.circom";
@@ -13,7 +13,7 @@ include "../lib/utils/idUtils.circom";
 include "../lib/utils/safeOne.circom";
 include "../lib/utils/tags-managing.circom";
 
-template credentialAtomicQueryV3OffChain(issuerLevels, claimLevels, maxValueArraySize) {
+template credentialAtomicQueryV4OffChain(issuerLevels, claimLevels, maxValueArraySize) {
     // common outputs for Sig and MTP
     signal output {binary} merklized;
     signal output userID;

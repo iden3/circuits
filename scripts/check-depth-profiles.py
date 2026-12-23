@@ -3,7 +3,7 @@
 sibling-array tails shortened.
 
 Usage: scripts/check-depth-profiles.py <testvectorgen-dir> <curve-dir> <profile>...
-e.g.   scripts/check-depth-profiles.py testvectorgen testdata-bls12381 authV3-8-32
+e.g.   scripts/check-depth-profiles.py testvectorgen testdata-bls12381 authV4-8-32
 
 For every fixture under */<curve-dir>/<profile>/ it finds the default fixture
 at the same relative path and asserts: every scalar field is equal, expOut is

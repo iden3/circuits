@@ -2,8 +2,8 @@ pragma circom 2.1.1;
 
 include "../../circuits/lib/utils/idUtils.circom";
 
-// state -> genesis -> identifier -> genesis, the path authV3 compares across
-// (circuits/auth/authV3.circom:152) and stateTransition asserts on
+// state -> genesis -> identifier -> genesis, the path authV4 compares across
+// (circuits/auth/authV4.circom:152) and stateTransition asserts on
 // (circuits/lib/stateTransition.circom:50).
 template GenesisRoundTrip() {
     signal input typ;

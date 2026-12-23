@@ -4,7 +4,7 @@ import {describe} from "mocha";
 const path = require("path");
 const wasmTester = require("circom_tester").wasm;
 
-describe("Test credentialAtomicQueryV3Universal.circom", function () {
+describe("Test credentialAtomicQueryV4Universal.circom", function () {
 
     this.timeout(600000);
 
@@ -12,7 +12,7 @@ describe("Test credentialAtomicQueryV3Universal.circom", function () {
 
     before(async () => {
         circuit = await wasmTester(
-            path.join(__dirname, "../../circuits", "credentialAtomicQueryV3Universal.circom"),
+            path.join(__dirname, "../../circuits", "credentialAtomicQueryV4Universal.circom"),
             {
                 output: path.join(__dirname, "circuits", "build"),
                 recompile: true,
@@ -25,8 +25,8 @@ describe("Test credentialAtomicQueryV3Universal.circom", function () {
         circuit.release()
     })
 
-    const sigBasePath = '../../testvectorgen/credentials/v3-universal/testdata/sig'
-    const mtpBasePath = '../../testvectorgen/credentials/v3-universal/testdata/mtp'
+    const sigBasePath = '../../testvectorgen/credentials/v4-universal/testdata/sig'
+    const mtpBasePath = '../../testvectorgen/credentials/v4-universal/testdata/mtp'
     const tests = [
         // sig
         require(`${sigBasePath}/claimIssuedOnProfileID.json`),

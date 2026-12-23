@@ -1,6 +1,6 @@
 pragma circom 2.1.1;
 
-include "./onchain/credentialAtomicQueryV3OnChain.circom";
+include "./onchain/credentialAtomicQueryV4OnChain.circom";
 
 /*
  public output signals:
@@ -18,4 +18,4 @@ component main{public [requestID,
                        gistRoot,
                        proofType,
                        isBJJAuthEnabled
-                       ]} = credentialAtomicQueryV3OnChain(16, 16, 64, 16, 32); // issuerLevels, claimLevels, maxValueArraySize, idOwnershipLevels, onChainLevels
+                       ]} = credentialAtomicQueryV4OnChain(16, 16, 64, 16, 32); // issuerLevels, claimLevels, maxValueArraySize, idOwnershipLevels, onChainLevels

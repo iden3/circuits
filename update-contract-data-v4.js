@@ -1,3 +1,10 @@
+// Every v3 name in this file belongs to the iden3/contracts repo or to a
+// published trusted setup, not to this one. "credentialAtomicQueryV3OnChain-beta.1"
+// is the deployed CIRCUIT_ID (contracts/validators/request/CredentialAtomicQueryV3Validator.sol)
+// and the name of the ceremony bundle this script builds from; "v3/data" is a
+// directory that exists there. The circuits are V4 and their R1CS is unchanged,
+// so the V3 artifacts still match them. Renaming these needs a contracts-side
+// change in the same wave.
 const dataFolder = './testvectorgen/contract_data/testdata/v3';
 const contractDataBaseFolder = '../contracts/test/validators/';
 const buildFolder = './build/';

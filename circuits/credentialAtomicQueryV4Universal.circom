@@ -1,6 +1,6 @@
 pragma circom 2.1.1;
 
-include "universal/credentialAtomicQueryV3Universal.circom";
+include "universal/credentialAtomicQueryV4Universal.circom";
 
 /*
 public outputsignal s:
@@ -15,5 +15,5 @@ component main{public [requestID,
     issuerID,
     issuerClaimNonRevState,
     timestamp,
-    proofType,
-]} = credentialAtomicQueryV3Universal(16, 16, 64); // issuerLevels, claimLevels, maxValueArraySize
+    proofType
+]} = credentialAtomicQueryV4Universal(40, 32, 64); // issuerLevels, claimLevels, maxValueArraySize

@@ -22,8 +22,8 @@ func Test_CurveByName(t *testing.T) {
 func Test_TestdataDir(t *testing.T) {
 	require.Equal(t, "testdata", BN254.testdataDir(""))
 	require.Equal(t, "testdata-bls12381", BLS12381.testdataDir(""))
-	require.Equal(t, "testdata/authV3-8-32", BN254.testdataDir("authV3-8-32"))
-	require.Equal(t, "testdata-bls12381/v3-16-16-64", BLS12381.testdataDir("v3-16-16-64"))
+	require.Equal(t, "testdata/authV4-8-32", BN254.testdataDir("authV4-8-32"))
+	require.Equal(t, "testdata-bls12381/v4-16-16-64", BLS12381.testdataDir("v4-16-16-64"))
 }
 
 func Test_DepthProfiles(t *testing.T) {

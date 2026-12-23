@@ -96,9 +96,9 @@ type depthProfile struct{ identity, gist, claim int }
 // the unsuffixed circuits.
 var depthProfiles = map[string]depthProfile{
 	"":                  {identity: 40, gist: 64, claim: 32},
-	"authV3-8-32":       {identity: 8, gist: 32, claim: 32},
-	"v3-16-16-64":       {identity: 16, gist: 32, claim: 16},
-	"v3-16-16-64-16-32": {identity: 16, gist: 32, claim: 16},
+	"authV4-8-32":       {identity: 8, gist: 32, claim: 32},
+	"v4-16-16-64":       {identity: 16, gist: 32, claim: 16},
+	"v4-16-16-64-16-32": {identity: 16, gist: 32, claim: 16},
 }
 
 // The depths below are what the generators pad each sibling array to. Each

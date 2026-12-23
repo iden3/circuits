@@ -1,9 +1,10 @@
-package v3_universal
+package v4
 
 import (
 	"context"
 	"encoding/json"
 	"math/big"
+	"strconv"
 	"testing"
 
 	"test/utils"
@@ -97,17 +98,26 @@ type Inputs struct {
 }
 
 type Outputs struct {
-	RequestID              string `json:"requestID"`
-	UserID                 string `json:"userID"`
-	IssuerID               string `json:"issuerID"`
-	IssuerClaimNonRevState string `json:"issuerClaimNonRevState"`
-	Timestamp              string `json:"timestamp"`
-	ProofType              string `json:"proofType"` // 1 for sig, 2 for mtp
-	IssuerState            string `json:"issuerState"`
-	LinkID                 string `json:"linkID"`
-	OperatorOutput         string `json:"operatorOutput"`
-	Nullifier              string `json:"nullifier"`
-	CircuitQueryHash       string `json:"circuitQueryHash"`
+	RequestID              string   `json:"requestID"`
+	UserID                 string   `json:"userID"`
+	IssuerID               string   `json:"issuerID"`
+	IssuerClaimNonRevState string   `json:"issuerClaimNonRevState"`
+	ClaimSchema            string   `json:"claimSchema"`
+	SlotIndex              string   `json:"slotIndex"`
+	Operator               int      `json:"operator"`
+	ClaimPathKey           string   `json:"claimPathKey"`
+	Value                  []string `json:"value"`
+	ValueArraySize         int      `json:"valueArraySize"`
+	Timestamp              string   `json:"timestamp"`
+	Merklized              string   `json:"merklized"`
+	ProofType              string   `json:"proofType"` // 1 for sig, 2 for mtp
+	IsRevocationChecked    string   `json:"isRevocationChecked"`
+	IssuerState            string   `json:"issuerState"`
+	LinkID                 string   `json:"linkID"`
+	VerifierID             string   `json:"verifierID"`
+	NullifierSessionID     string   `json:"nullifierSessionID"`
+	OperatorOutput         string   `json:"operatorOutput"`
+	Nullifier              string   `json:"nullifier"`
 }
 
 type TestData struct {
@@ -513,10 +523,10 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 	operatorOutput := "0"
 	nullifier := "0"
-	claimSchema, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
-	require.True(t, ok)
-
 	if inputs.NullifierSessionID != "0" {
+		claimSchema, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
+		require.True(t, ok)
+
 		verifierID, ok := big.NewInt(0).SetString(inputs.VerifierID, 10)
 		require.True(t, ok)
 
@@ -547,21 +557,27 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		issuerState = issuerClaimIdenState
 	}
 
-	circuitQueryHash, err := calculateCircuitQueryHash(t, inputs, merklized, pathKey)
-	require.NoError(t, err)
-
 	out := Outputs{
 		RequestID:              requestID.String(),
 		UserID:                 userProfileID.BigInt().String(),
 		IssuerID:               issuer.ID.BigInt().String(),
 		IssuerClaimNonRevState: issuer.State(t).String(),
+		ClaimSchema:            "180410020913331409885634153623124536270",
+		SlotIndex:              strconv.Itoa(slotIndex),
+		ClaimPathKey:           claimPathKey,
+		Operator:               operator,
+		Value:                  valueInput,
+		ValueArraySize:         valueArrSize,
 		Timestamp:              timestamp,
+		Merklized:              merklized,
+		IsRevocationChecked:    strconv.Itoa(isRevocationChecked),
 		ProofType:              proofType,
 		IssuerState:            issuerState,
 		LinkID:                 linkID,
 		OperatorOutput:         operatorOutput,
+		VerifierID:             inputs.VerifierID,
+		NullifierSessionID:     inputs.NullifierSessionID,
 		Nullifier:              nullifier,
-		CircuitQueryHash:       circuitQueryHash,
 	}
 
 	jsonData, err := json.Marshal(TestData{
@@ -607,7 +623,6 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	require.NoError(t, err)
 
 	jsonP, _, err := mz.Proof(context.Background(), path)
-	require.NoError(t, err)
 
 	claimJSONLDProof, claimJSONLDProofAux := utils.PrepareProof(jsonP, utils.ClaimLevels)
 
@@ -685,9 +700,6 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 		NullifierSessionID: "0",
 	}
 
-	circuitQueryHash, err := calculateCircuitQueryHash(t, inputs, "1", pathKey)
-	require.NoError(t, err)
-
 	issuerAuthState := issuer.State(t)
 
 	out := Outputs{
@@ -695,13 +707,22 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 		UserID:                 userProfileID.BigInt().String(),
 		IssuerID:               issuer.ID.BigInt().String(),
 		IssuerClaimNonRevState: issuerClaimNonRevState.String(),
+		ClaimSchema:            "180410020913331409885634153623124536270",
+		SlotIndex:              "0",
+		Operator:               utils.NOOP,
+		ClaimPathKey:           pathKey.String(),
+		Value:                  utils.PrepareStrArray([]string{}, 64),
+		ValueArraySize:         0,
 		Timestamp:              timestamp,
+		Merklized:              "1",
 		IssuerState:            issuerAuthState.String(),
+		IsRevocationChecked:    "1",
 		ProofType:              "1",
 		LinkID:                 "0",
+		VerifierID:             inputs.VerifierID,
+		NullifierSessionID:     inputs.NullifierSessionID,
 		OperatorOutput:         "0",
 		Nullifier:              "0",
-		CircuitQueryHash:       circuitQueryHash,
 	}
 
 	jsonData, err := json.Marshal(TestData{
@@ -712,46 +733,4 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	require.NoError(t, err)
 
 	utils.SaveTestVector(t, fileName, string(jsonData))
-}
-
-func calculateCircuitQueryHash(t *testing.T, inputs Inputs, merklized string, pathKey *big.Int) (string, error) {
-	curve := utils.Selected()
-	merklizedBigInt, ok := big.NewInt(0).SetString(merklized, 10)
-	require.True(t, ok)
-
-	valuesHash, err := utils.PoseidonHashValue(curve, utils.FromStringArrayToBigIntArray(inputs.Value))
-	require.NoError(t, err)
-
-	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
-	require.True(t, ok)
-
-	firstPartQueryHash, err := utils.Hash([]*big.Int{
-		claimSchemaInt,
-		big.NewInt(int64(inputs.SlotIndex)),
-		big.NewInt(int64(inputs.Operator)),
-		pathKey,
-		merklizedBigInt,
-		valuesHash,
-	})
-	require.NoError(t, err)
-	require.True(t, ok)
-
-	verifierID, ok := big.NewInt(0).SetString(inputs.VerifierID, 10)
-	require.True(t, ok)
-
-	nullifierSessionID_, ok := big.NewInt(0).SetString(inputs.NullifierSessionID, 10)
-	require.True(t, ok)
-
-	circuitQueryHash, err := utils.Hash([]*big.Int{
-		firstPartQueryHash,
-		big.NewInt(int64(inputs.ValueArraySize)),
-		big.NewInt(int64(inputs.IsRevocationChecked)),
-		verifierID,
-		nullifierSessionID_,
-		new(big.Int),
-	})
-
-	require.NoError(t, err)
-
-	return circuitQueryHash.String(), nil
 }

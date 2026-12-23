@@ -67,7 +67,13 @@ type gistData struct {
 	state *big.Int
 }
 
-func Test_Generate_Test_CasesV3(t *testing.T) {
+// Test_Generate_Test_CasesV4 emits the fixtures that update-contract-data-v4.js
+// copies into the iden3/contracts repo. Their paths stay on v3 deliberately: the
+// basenames are imported there by literal path, and common-data/*_v3.json is
+// imported by the authv2 and authv3-8-32 suites too, so the _v3 suffix is that
+// repo's filename rather than this circuit's version. The circuits are V4; their
+// R1CS did not change, so the deployed V3 validators still verify them.
+func Test_Generate_Test_CasesV4(t *testing.T) {
 
 	// genesis => first => second
 	issuerId, issuerFirstState := generateStateTransitionData(t, false, IssuerPK, UserPK, "Issuer from genesis to first state transition", "v3/issuer_from_genesis_state_to_first_transition_v3", true, false)

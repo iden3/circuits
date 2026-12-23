@@ -1,6 +1,6 @@
 pragma circom 2.1.1;
 
-include "auth/authV3.circom";
+include "auth/authV4.circom";
 
 /*
 * The identity authorization circuit.
@@ -13,4 +13,4 @@ include "auth/authV3.circom";
     - challenge
     - gistRoot
 */
-component main {public [challenge, gistRoot]} = AuthV3(8, 32); // IdOwnershipLevels, onChainLevels
+component main {public [challenge, gistRoot]} = AuthV4(8, 32); // IdOwnershipLevels, onChainLevels

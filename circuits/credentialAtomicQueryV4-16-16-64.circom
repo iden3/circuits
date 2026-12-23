@@ -1,6 +1,6 @@
 pragma circom 2.1.1;
 
-include "offchain/credentialAtomicQueryV3OffChain.circom";
+include "offchain/credentialAtomicQueryV4OffChain.circom";
 
 /*
  public output signals:
@@ -24,4 +24,4 @@ component main{public [requestID,
                        proofType,
                        verifierID,
                        nullifierSessionID
-                       ]} = credentialAtomicQueryV3OffChain(40, 32, 64); // issuerLevels, claimLevels, maxValueArraySize
+                       ]} = credentialAtomicQueryV4OffChain(16, 16, 64); // issuerLevels, claimLevels, maxValueArraySize

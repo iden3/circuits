@@ -1,4 +1,4 @@
-package v3
+package v4
 
 import (
 	"context"
@@ -9,17 +9,22 @@ import (
 
 	"test/utils"
 
+	"github.com/ethereum/go-ethereum/common"
 	core "github.com/iden3/go-iden3-core/v2"
 	"github.com/iden3/go-merkletree-sql/v2"
+	"github.com/iden3/go-merkletree-sql/v2/db/memory"
 	"github.com/iden3/go-schema-processor/v2/merklize"
 	"github.com/stretchr/testify/require"
 )
 
 const (
-	userPK    = "28156abe7fe2fd433dc9df969286b96666489bac508612d0e16593e944c4f69e"
-	issuerPK  = "28156abe7fe2fd433dc9df969286b96666489bac508612d0e16593e944c4f69d"
-	timestamp = "1642074362"
+	userPK     = "28156abe7fe2fd433dc9df969286b96666489bac508612d0e16593e944c4f69e"
+	issuerPK   = "28156abe7fe2fd433dc9df969286b96666489bac508612d0e16593e944c4f69d"
+	timestamp  = "1642074362"
+	ethAddress = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
 )
+
+var requestID = big.NewInt(41)
 
 type ProofType string
 
@@ -35,6 +40,26 @@ type Inputs struct {
 	UserGenesisID            string `json:"userGenesisID"`            //
 	ProfileNonce             string `json:"profileNonce"`             //
 	ClaimSubjectProfileNonce string `json:"claimSubjectProfileNonce"` //
+
+	UserAuthClaim               *core.Claim `json:"authClaim"`
+	UserAuthClaimMtp            []string    `json:"authClaimIncMtp"`
+	UserAuthClaimNonRevMtp      []string    `json:"authClaimNonRevMtp"`
+	UserAuthClaimNonRevMtpAuxHi string      `json:"authClaimNonRevMtpAuxHi"`
+	UserAuthClaimNonRevMtpAuxHv string      `json:"authClaimNonRevMtpAuxHv"`
+	UserAuthClaimNonRevMtpNoAux string      `json:"authClaimNonRevMtpNoAux"`
+	Challenge                   string      `json:"challenge"`
+	ChallengeSignatureR8X       string      `json:"challengeSignatureR8x"`
+	ChallengeSignatureR8Y       string      `json:"challengeSignatureR8y"`
+	ChallengeSignatureS         string      `json:"challengeSignatureS"`
+	UserClaimsTreeRoot          string      `json:"userClaimsTreeRoot"`
+	UserRevTreeRoot             string      `json:"userRevTreeRoot"`
+	UserRootsTreeRoot           string      `json:"userRootsTreeRoot"`
+	UserState                   string      `json:"userState"`
+	GistRoot                    string      `json:"gistRoot"`
+	GistMtp                     []string    `json:"gistMtp"`
+	GistMtpAuxHi                string      `json:"gistMtpAuxHi"`
+	GistMtpAuxHv                string      `json:"gistMtpAuxHv"`
+	GistMtpNoAux                string      `json:"gistMtpNoAux"`
 
 	IssuerID string `json:"issuerID"`
 	// Claim
@@ -95,29 +120,25 @@ type Inputs struct {
 
 	VerifierID         string `json:"verifierID"`
 	NullifierSessionID string `json:"nullifierSessionID"`
+
+	IsBJJAuthEnabled int `json:"isBJJAuthEnabled"`
 }
 
 type Outputs struct {
-	RequestID              string   `json:"requestID"`
-	UserID                 string   `json:"userID"`
-	IssuerID               string   `json:"issuerID"`
-	IssuerClaimNonRevState string   `json:"issuerClaimNonRevState"`
-	ClaimSchema            string   `json:"claimSchema"`
-	SlotIndex              string   `json:"slotIndex"`
-	Operator               int      `json:"operator"`
-	ClaimPathKey           string   `json:"claimPathKey"`
-	Value                  []string `json:"value"`
-	ValueArraySize         int      `json:"valueArraySize"`
-	Timestamp              string   `json:"timestamp"`
-	Merklized              string   `json:"merklized"`
-	ProofType              string   `json:"proofType"` // 1 for sig, 2 for mtp
-	IsRevocationChecked    string   `json:"isRevocationChecked"`
-	IssuerState            string   `json:"issuerState"`
-	LinkID                 string   `json:"linkID"`
-	VerifierID             string   `json:"verifierID"`
-	NullifierSessionID     string   `json:"nullifierSessionID"`
-	OperatorOutput         string   `json:"operatorOutput"`
-	Nullifier              string   `json:"nullifier"`
+	RequestID              string `json:"requestID"`
+	UserID                 string `json:"userID"`
+	IssuerID               string `json:"issuerID"`
+	IssuerClaimNonRevState string `json:"issuerClaimNonRevState"`
+	CircuitQueryHash       string `json:"circuitQueryHash"`
+	GistRoot               string `json:"gistRoot"`
+	Timestamp              string `json:"timestamp"`
+	ProofType              string `json:"proofType"` // 1 for sig, 2 for mtp
+	Challenge              string `json:"challenge"`
+	IssuerState            string `json:"issuerState"`
+	LinkID                 string `json:"linkID"`
+	OperatorOutput         string `json:"operatorOutput"`
+	Nullifier              string `json:"nullifier"`
+	IsBJJAuthEnabled       string `json:"isBJJAuthEnabled"`
 }
 
 type TestData struct {
@@ -140,8 +161,8 @@ func Test_ClaimIssuedOnUserProfileID(t *testing.T) {
 	isUserIDProfile := false
 	isSubjectIDProfile := true
 
-	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "mtp/profileID_subject", Mtp)
-	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "sig/profileID_subject", Sig)
+	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "mtp/claimIssuedOnProfileID", Mtp)
+	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "sig/claimIssuedOnProfileID", Sig)
 }
 
 func Test_IssueClaimToProfile(t *testing.T) {
@@ -150,8 +171,8 @@ func Test_IssueClaimToProfile(t *testing.T) {
 	isUserIDProfile := true
 	isSubjectIDProfile := false
 
-	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "mtp/claimIssuedOnProfileID", Mtp)
-	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "sig/claimIssuedOnProfileID", Sig)
+	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "mtp/profileID_subject_userid", Mtp)
+	generateJSONLDTestData(t, desc, isUserIDProfile, isSubjectIDProfile, "sig/profileID_subject_userid", Sig)
 }
 
 func Test_ClaimIssuedOnUserProfileID2(t *testing.T) {
@@ -215,8 +236,8 @@ func Test_Nullify(t *testing.T) {
 	isUserIDProfile := true
 	isSubjectIDProfile := true
 	value := []string{}
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "123", "mtp/nullify", utils.NOOP, &value, false, 1, false, false, Mtp)
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "123", "sig/nullify", utils.NOOP, &value, false, 1, false, false, Sig)
+	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "123", "mtp/nullify", utils.NOOP, &value, false, 1, false, Mtp, 1)
+	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "123", "sig/nullify", utils.NOOP, &value, false, 1, false, Sig, 1)
 }
 
 func Test_Selective_Disclosure(t *testing.T) {
@@ -224,8 +245,8 @@ func Test_Selective_Disclosure(t *testing.T) {
 	isUserIDProfile := true
 	isSubjectIDProfile := true
 	value := []string{}
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/selective_disclosure", utils.SD, &value, Mtp)
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/selective_disclosure", utils.SD, &value, Sig)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/selective_disclosure", utils.SD, &value, Mtp, 1)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/selective_disclosure", utils.SD, &value, Sig, 1)
 }
 
 func Test_Between(t *testing.T) {
@@ -233,44 +254,17 @@ func Test_Between(t *testing.T) {
 	isUserIDProfile := false
 	isSubjectIDProfile := false
 	value := []string{"8", "10"}
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/between_operator", utils.BETWEEN, &value, Mtp)
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/between_operator", utils.BETWEEN, &value, Sig)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/between_operator", utils.BETWEEN, &value, Mtp, 1)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/between_operator", utils.BETWEEN, &value, Sig, 1)
 }
 
-func Test_NotBetween(t *testing.T) {
-	desc := "Not between operator"
+func Test_OnchainIdentity(t *testing.T) {
+	desc := "Skip Auth V4 check. Onchain identity (based on ethereum address)"
 	isUserIDProfile := false
 	isSubjectIDProfile := false
-	value := []string{"1", "9"}
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/not_between_operator", utils.NOT_BETWEEN, &value, Mtp)
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/not_between_operator", utils.NOT_BETWEEN, &value, Sig)
-}
-
-func Test_IN_10_In_Subj(t *testing.T) {
-	desc := "IN operator"
-	isUserIDProfile := false
-	isSubjectIDProfile := false
-	value := []string{"8", "9", "10"}
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/in_operator", utils.IN, &value, Mtp)
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/in_operator", utils.IN, &value, Sig)
-}
-
-func Test_IN_0_In_Subj(t *testing.T) {
-	desc := "IN operator"
-	isUserIDProfile := false
-	isSubjectIDProfile := false
-	value := []string{"1", "2", "3"}
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "0", "mtp/in_operator_failed_0", utils.IN, &value, false, 1, false, true, Mtp)
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "0", "sig/in_operator_failed_0", utils.IN, &value, false, 1, false, true, Sig)
-}
-
-func Test_Noop(t *testing.T) {
-	desc := "Noop operator"
-	isUserIDProfile := false
-	isSubjectIDProfile := false
-	value := []string{}
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/noop_operator", utils.NOOP, &value, Mtp)
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/noop_operator", utils.NOOP, &value, Sig)
+	value := []string{"11"}
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/onchainIdentity", utils.LT, &value, Mtp, 0)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/onchainIdentity", utils.LT, &value, Sig, 0)
 }
 
 func Test_Less_Than_Eq(t *testing.T) {
@@ -278,52 +272,69 @@ func Test_Less_Than_Eq(t *testing.T) {
 	isUserIDProfile := false
 	isSubjectIDProfile := false
 	value := []string{"10"}
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/less_than_eq_operator", utils.LTE, &value, Mtp)
-	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/less_than_eq_operator", utils.LTE, &value, Sig)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/less_than_eq_operator", utils.LTE, &value, Mtp, 1)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/less_than_eq_operator", utils.LTE, &value, Sig, 1)
+}
+
+func Test_Noop(t *testing.T) {
+	desc := "NOOP operator"
+	isUserIDProfile := false
+	isSubjectIDProfile := false
+	value := []string{}
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "mtp/noop_operator", utils.NOOP, &value, Mtp, 1)
+	generateTestDataWithOperator(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "sig/noop_operator", utils.NOOP, &value, Sig, 1)
 }
 
 func generateTestData(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool,
 	linkNonce string, fileName string, proofType ProofType) {
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, linkNonce, "0", fileName, utils.EQ, nil, false, 1, false, false, proofType)
+	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, linkNonce, "0", fileName, utils.EQ, nil, false, 1, false, proofType, 1)
 }
 
 func generateRevokedTestData(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool,
 	linkNonce string, fileName string, isRevocationChecked int, proofType ProofType) {
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, linkNonce, "0", fileName, utils.EQ, nil, true, isRevocationChecked, false, false, proofType)
+	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, linkNonce, "0", fileName, utils.EQ, nil, true, isRevocationChecked, false, proofType, 1)
 }
 
 func generateTestDataWithOperator(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool,
-	linkNonce string, fileName string, operator int, value *[]string, proofType ProofType) {
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, linkNonce, "0", fileName, operator, value, false, 1, false, false, proofType)
+	linkNonce string, fileName string, operator int, value *[]string, proofType ProofType, isBJJAuthEnabled int) {
+	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, linkNonce, "0", fileName, operator, value, false, 1, false, proofType, isBJJAuthEnabled)
 }
 
 func generateJSONLDTestData(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool, fileName string, proofType ProofType) {
-	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "0", fileName, utils.EQ, nil, false, 1, true, false, proofType)
+	_ = utils.Selected()
+	generateTestDataWithOperatorAndRevCheck(t, desc, isUserIDProfile, isSubjectIDProfile, "0", "0", fileName, utils.EQ, nil, false, 1, true, proofType, 1)
 }
 
 func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserIDProfile, isSubjectIDProfile bool,
-	linkNonce, nullifierSessionID, fileName string, operator int, value *[]string, isRevoked bool, isRevocationChecked int, isJSONLD bool, isZeroSubjClaim bool, testProofType ProofType) {
-	curve := utils.Selected()
-
+	linkNonce, nullifierSessionID, fileName string, operator int, value *[]string, isRevoked bool, isRevocationChecked int, isJSONLD bool, testProofType ProofType,
+	isBJJAuthEnabled int) {
 	var err error
+	curve := utils.Selected()
 
 	valueInput := []string{"10"}
 	if value != nil {
 		valueInput = *value
 	}
 
-	valueArrSize := len(valueInput)
+	var user *utils.IdentityTest
+
+	if isBJJAuthEnabled == 1 {
+		user = utils.NewIdentity(t, curve, userPK)
+	} else {
+		// generate onchain identity
+		user = utils.NewEthereumBasedIdentity(t, curve, ethAddress)
+	}
+	valueArraySize := len(valueInput)
 
 	valueInput = utils.PrepareStrArray(valueInput, 64)
 
-	user := utils.NewIdentity(t, curve, userPK)
 	issuer := utils.NewIdentity(t, curve, issuerPK)
 
 	userProfileID := user.ID
 	nonce := big.NewInt(0)
 	if isUserIDProfile {
 		nonce = big.NewInt(10)
-		userProfileID, err = core.ProfileID(user.ID, nonce)
+		userProfileID, err = curve.Core.ProfileID(user.ID, nonce)
 		require.NoError(t, err)
 	}
 
@@ -331,7 +342,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 	nonceSubject := big.NewInt(0)
 	if isSubjectIDProfile {
 		nonceSubject = big.NewInt(999)
-		subjectID, err = core.ProfileID(user.ID, nonceSubject)
+		subjectID, err = curve.Core.ProfileID(user.ID, nonceSubject)
 		require.NoError(t, err)
 	}
 
@@ -366,11 +377,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		merklized = "1"
 
 	} else {
-		var subjValue *big.Int
-		if isZeroSubjClaim {
-			subjValue = big.NewInt(0)
-		}
-		claim = utils.DefaultUserClaim(t, curve, subjectID, subjValue)
+		claim = utils.DefaultUserClaim(t, curve, subjectID, nil)
 		claimPathMtp = utils.PrepareStrArray([]string{}, utils.ClaimLevels)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
@@ -460,12 +467,78 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 	issuerClaimNonRevMtp, issuerClaimNonRevAux := issuer.ClaimRevMTP(t, claim)
 
-	requestID := big.NewInt(23)
+	gisTree, err := curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
+	require.Nil(t, err)
+	err = gisTree.Add(context.Background(), big.NewInt(1), big.NewInt(1))
+	require.NoError(t, err)
+
+	var authMTProof []string
+	var challenge *big.Int
+	var authNonRevMTProof []string
+	var nodeAuxNonRev utils.NodeAuxValue
+	var sig utils.Signature
+	var gistRoot *merkletree.Hash
+	var gistProof []string
+	var gistNodeAux utils.NodeAuxValue
+	// user
+	if isBJJAuthEnabled == 1 {
+		challenge = big.NewInt(12345)
+		authMTProof = user.AuthMTPStrign(t)
+		authNonRevMTProof, nodeAuxNonRev = user.ClaimRevMTP(t, user.AuthClaim)
+		sig = user.Sign(challenge)
+		gistProofRaw, _, err := gisTree.GenerateProof(context.Background(), user.IDHash(t), nil)
+		require.NoError(t, err)
+		gistRoot = gisTree.Root()
+		gistProof, gistNodeAux = utils.PrepareProof(gistProofRaw, utils.GistLevels)
+
+	} else {
+
+		emptyArr := make([]*merkletree.Hash, 0)
+		addr := common.HexToAddress(ethAddress)
+		challenge = new(big.Int).SetBytes(merkletree.SwapEndianness(addr.Bytes()))
+		authMTProof = utils.PrepareSiblingsStr(emptyArr, utils.IdentityTreeLevels)
+		authNonRevMTProof = utils.PrepareSiblingsStr(emptyArr, utils.IdentityTreeLevels)
+		user.AuthClaim, err = core.NewClaim(core.AuthSchemaHash)
+		require.NoError(t, err)
+		nodeAuxNonRev = utils.NodeAuxValue{
+			Key:   merkletree.HashZero.String(),
+			Value: merkletree.HashZero.String(),
+			NoAux: "0",
+		}
+		sig = utils.Signature{R8X: new(big.Int), R8Y: new(big.Int), S: new(big.Int)}
+
+		gistRoot = &merkletree.HashZero
+		gistProof = utils.PrepareSiblingsStr(emptyArr, utils.GistLevels)
+		gistNodeAux = utils.NodeAuxValue{
+			Key:   merkletree.HashZero.String(),
+			Value: merkletree.HashZero.String(),
+			NoAux: "0",
+		}
+	}
 
 	inputs := Inputs{
 		RequestID:                       requestID.String(),
 		UserGenesisID:                   user.ID.BigInt().String(),
 		ProfileNonce:                    nonce.String(),
+		UserAuthClaim:                   user.AuthClaim,
+		UserAuthClaimMtp:                authMTProof,
+		UserAuthClaimNonRevMtp:          authNonRevMTProof,
+		UserAuthClaimNonRevMtpAuxHi:     nodeAuxNonRev.Key,
+		UserAuthClaimNonRevMtpAuxHv:     nodeAuxNonRev.Value,
+		UserAuthClaimNonRevMtpNoAux:     nodeAuxNonRev.NoAux,
+		Challenge:                       challenge.String(),
+		ChallengeSignatureR8X:           sig.R8X.String(),
+		ChallengeSignatureR8Y:           sig.R8Y.String(),
+		ChallengeSignatureS:             sig.S.String(),
+		UserClaimsTreeRoot:              user.Clt.Root().BigInt().String(),
+		UserRevTreeRoot:                 user.Ret.Root().BigInt().String(),
+		UserRootsTreeRoot:               user.Rot.Root().BigInt().String(),
+		UserState:                       user.State(t).String(),
+		GistRoot:                        gistRoot.BigInt().String(),
+		GistMtp:                         gistProof,
+		GistMtpAuxHi:                    gistNodeAux.Key,
+		GistMtpAuxHv:                    gistNodeAux.Value,
+		GistMtpNoAux:                    gistNodeAux.NoAux,
 		ClaimSubjectProfileNonce:        nonceSubject.String(),
 		IssuerID:                        issuer.ID.BigInt().String(),
 		IssuerClaim:                     claim,
@@ -494,7 +567,7 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		SlotIndex:                       slotIndex,
 		Timestamp:                       timestamp,
 		Value:                           valueInput,
-		ValueArraySize:                  valueArrSize,
+		ValueArraySize:                  valueArraySize,
 
 		IssuerClaimSignatureR8X:       issuerClaimSignatureR8X,
 		IssuerClaimSignatureR8Y:       issuerClaimSignatureR8Y,
@@ -516,21 +589,25 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 		VerifierID:         "21929109382993718606847853573861987353620810345503358891473103689157378049",
 		NullifierSessionID: nullifierSessionID,
+		IsBJJAuthEnabled:   isBJJAuthEnabled,
 	}
+
+	valuesHash, err := utils.PoseidonHashValue(curve, utils.FromStringArrayToBigIntArray(inputs.Value))
+	require.NoError(t, err)
+	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
+	require.True(t, ok)
 
 	linkID, err := utils.CalculateLinkID(curve, linkNonce, claim)
 	require.NoError(t, err)
 
 	operatorOutput := "0"
 	nullifier := "0"
+	verifierID, ok := big.NewInt(0).SetString(inputs.VerifierID, 10)
+	require.True(t, ok)
+	nullifierSessionID_, ok := big.NewInt(0).SetString(inputs.NullifierSessionID, 10)
+	require.True(t, ok)
 	if inputs.NullifierSessionID != "0" {
 		claimSchema, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
-		require.True(t, ok)
-
-		verifierID, ok := big.NewInt(0).SetString(inputs.VerifierID, 10)
-		require.True(t, ok)
-
-		nullifierSessionID_, ok := big.NewInt(0).SetString(inputs.NullifierSessionID, 10)
 		require.True(t, ok)
 
 		nullifier, err = utils.CalculateNullify(
@@ -543,6 +620,27 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		)
 		require.NoError(t, err)
 	}
+	merklizedBigInt, ok := big.NewInt(0).SetString(merklized, 10)
+
+	firstPartQueryHash, err := curve.Hash([]*big.Int{
+		claimSchemaInt,
+		big.NewInt(int64(inputs.SlotIndex)),
+		big.NewInt(int64(inputs.Operator)),
+		pathKey,
+		merklizedBigInt,
+		valuesHash,
+	})
+	require.NoError(t, err)
+	require.True(t, ok)
+	circuitQueryHash, err := curve.Hash([]*big.Int{
+		firstPartQueryHash,
+		big.NewInt(int64(valueArraySize)),
+		big.NewInt(int64(isRevocationChecked)),
+		verifierID,
+		nullifierSessionID_,
+		new(big.Int),
+	})
+	require.NoError(t, err)
 
 	if operator == utils.SD {
 		operatorOutput = big.NewInt(10).String()
@@ -562,22 +660,16 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 		UserID:                 userProfileID.BigInt().String(),
 		IssuerID:               issuer.ID.BigInt().String(),
 		IssuerClaimNonRevState: issuer.State(t).String(),
-		ClaimSchema:            "180410020913331409885634153623124536270",
-		SlotIndex:              strconv.Itoa(slotIndex),
-		ClaimPathKey:           claimPathKey,
-		Operator:               operator,
-		Value:                  valueInput,
-		ValueArraySize:         valueArrSize,
+		CircuitQueryHash:       circuitQueryHash.String(),
 		Timestamp:              timestamp,
-		Merklized:              merklized,
-		IsRevocationChecked:    strconv.Itoa(isRevocationChecked),
+		Challenge:              challenge.String(),
+		GistRoot:               gistRoot.BigInt().String(),
 		ProofType:              proofType,
 		IssuerState:            issuerState,
 		LinkID:                 linkID,
 		OperatorOutput:         operatorOutput,
-		VerifierID:             inputs.VerifierID,
-		NullifierSessionID:     inputs.NullifierSessionID,
 		Nullifier:              nullifier,
+		IsBJJAuthEnabled:       strconv.Itoa(isBJJAuthEnabled),
 	}
 
 	jsonData, err := json.Marshal(TestData{
@@ -592,9 +684,9 @@ func generateTestDataWithOperatorAndRevCheck(t *testing.T, desc string, isUserID
 
 func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubjectIDProfile bool, desc,
 	fileName string) {
-	curve := utils.Selected()
 
 	var err error
+	curve := utils.Selected()
 
 	user := utils.NewIdentity(t, curve, userPK)
 	issuer := utils.NewIdentity(t, curve, issuerPK)
@@ -603,7 +695,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	nonce := big.NewInt(0)
 	if isUserIDProfile {
 		nonce = big.NewInt(10)
-		userProfileID, err = core.ProfileID(user.ID, nonce)
+		userProfileID, err = curve.Core.ProfileID(user.ID, nonce)
 		require.NoError(t, err)
 	}
 
@@ -611,7 +703,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	nonceSubject := big.NewInt(0)
 	if isSubjectIDProfile {
 		nonceSubject = big.NewInt(999)
-		subjectID, err = core.ProfileID(user.ID, nonceSubject)
+		subjectID, err = curve.Core.ProfileID(user.ID, nonceSubject)
 		require.NoError(t, err)
 	}
 
@@ -623,6 +715,7 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 	require.NoError(t, err)
 
 	jsonP, _, err := mz.Proof(context.Background(), path)
+	require.NoError(t, err)
 
 	claimJSONLDProof, claimJSONLDProofAux := utils.PrepareProof(jsonP, utils.ClaimLevels)
 
@@ -638,12 +731,50 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 
 	issuerAuthClaimMtp, issuerAuthClaimNodeAux := issuer.ClaimRevMTP(t, issuer.AuthClaim)
 
-	requestID := big.NewInt(23)
+	challenge := big.NewInt(12345)
+
+	gisTree, err := curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), 64)
+	require.Nil(t, err)
+	err = gisTree.Add(context.Background(), big.NewInt(1), big.NewInt(1))
+	require.NoError(t, err)
+	// user
+	authMTProof := user.AuthMTPStrign(t)
+
+	authNonRevMTProof, nodeAuxNonRev := user.ClaimRevMTP(t, user.AuthClaim)
+
+	sig := user.Sign(challenge)
+
+	gistProofRaw, _, err := gisTree.GenerateProof(context.Background(), user.IDHash(t), nil)
+	require.NoError(t, err)
+
+	gistRoot := gisTree.Root()
+	gistProof, gistNodAux := utils.PrepareProof(gistProofRaw, utils.GistLevels)
+
+	valueArraySize := utils.GetValueArraySizeForOperator(utils.EXISTS)
 
 	inputs := Inputs{
 		RequestID:                       requestID.String(),
 		UserGenesisID:                   user.ID.BigInt().String(),
 		ProfileNonce:                    nonce.String(),
+		UserAuthClaim:                   user.AuthClaim,
+		UserAuthClaimMtp:                authMTProof,
+		UserAuthClaimNonRevMtp:          authNonRevMTProof,
+		UserAuthClaimNonRevMtpAuxHi:     nodeAuxNonRev.Key,
+		UserAuthClaimNonRevMtpAuxHv:     nodeAuxNonRev.Value,
+		UserAuthClaimNonRevMtpNoAux:     nodeAuxNonRev.NoAux,
+		Challenge:                       challenge.String(),
+		ChallengeSignatureR8X:           sig.R8X.String(),
+		ChallengeSignatureR8Y:           sig.R8Y.String(),
+		ChallengeSignatureS:             sig.S.String(),
+		UserClaimsTreeRoot:              user.Clt.Root().BigInt().String(),
+		UserRevTreeRoot:                 user.Ret.Root().BigInt().String(),
+		UserRootsTreeRoot:               user.Rot.Root().BigInt().String(),
+		UserState:                       user.State(t).String(),
+		GistRoot:                        gistRoot.BigInt().String(),
+		GistMtp:                         gistProof,
+		GistMtpAuxHi:                    gistNodAux.Key,
+		GistMtpAuxHv:                    gistNodAux.Value,
+		GistMtpNoAux:                    gistNodAux.NoAux,
 		ClaimSubjectProfileNonce:        nonceSubject.String(),
 		IssuerID:                        issuer.ID.BigInt().String(),
 		IssuerClaim:                     claim,
@@ -678,12 +809,12 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 		ClaimPathValue:    "0",                       // value in this path in merklized json-ld document
 		// value in this path in merklized json-ld document
 
-		Operator:            utils.NOOP,
+		Operator:            utils.EXISTS,
 		SlotIndex:           0,
 		Timestamp:           timestamp,
 		IsRevocationChecked: 1,
-		Value:               utils.PrepareStrArray([]string{}, 64),
-		ValueArraySize:      0,
+		Value:               utils.PrepareStrArray([]string{"0"}, 64),
+		ValueArraySize:      valueArraySize,
 
 		// additional mtp inputs
 		IssuerClaimIdenState:      "0",
@@ -698,31 +829,56 @@ func generateJSONLD_NON_INCLUSION_TestData(t *testing.T, isUserIDProfile, isSubj
 
 		VerifierID:         "21929109382993718606847853573861987353620810345503358891473103689157378049",
 		NullifierSessionID: "0",
+
+		IsBJJAuthEnabled: 1,
 	}
 
 	issuerAuthState := issuer.State(t)
+
+	valuesHash, err := utils.PoseidonHashValue(curve, utils.FromStringArrayToBigIntArray(inputs.Value))
+	require.NoError(t, err)
+	claimSchemaInt, ok := big.NewInt(0).SetString(inputs.ClaimSchema, 10)
+	require.True(t, ok)
+
+	firstPartQueryHash, err := curve.Hash([]*big.Int{
+		claimSchemaInt,
+		big.NewInt(int64(inputs.SlotIndex)),
+		big.NewInt(int64(inputs.Operator)),
+		pathKey,
+		big.NewInt(1), // merklized
+		valuesHash,
+	})
+	require.NoError(t, err)
+	verifierID, ok := big.NewInt(0).SetString(inputs.VerifierID, 10)
+	require.True(t, ok)
+	nullifierSessionID_, ok := big.NewInt(0).SetString(inputs.NullifierSessionID, 10)
+	require.True(t, ok)
+
+	circuitQueryHash, err := curve.Hash([]*big.Int{
+		firstPartQueryHash,
+		big.NewInt(int64(valueArraySize)),
+		big.NewInt(1),
+		verifierID,
+		nullifierSessionID_,
+		big.NewInt(0),
+	})
+	require.NoError(t, err)
 
 	out := Outputs{
 		RequestID:              requestID.String(),
 		UserID:                 userProfileID.BigInt().String(),
 		IssuerID:               issuer.ID.BigInt().String(),
 		IssuerClaimNonRevState: issuerClaimNonRevState.String(),
-		ClaimSchema:            "180410020913331409885634153623124536270",
-		SlotIndex:              "0",
-		Operator:               utils.NOOP,
-		ClaimPathKey:           pathKey.String(),
-		Value:                  utils.PrepareStrArray([]string{}, 64),
-		ValueArraySize:         0,
 		Timestamp:              timestamp,
-		Merklized:              "1",
+		CircuitQueryHash:       circuitQueryHash.String(),
+		Challenge:              challenge.String(),
+		GistRoot:               gistRoot.BigInt().String(),
 		IssuerState:            issuerAuthState.String(),
-		IsRevocationChecked:    "1",
 		ProofType:              "1",
 		LinkID:                 "0",
-		VerifierID:             inputs.VerifierID,
-		NullifierSessionID:     inputs.NullifierSessionID,
 		OperatorOutput:         "0",
 		Nullifier:              "0",
+		IsBJJAuthEnabled:       "1",
 	}
 
 	jsonData, err := json.Marshal(TestData{
