@@ -8,7 +8,6 @@ import (
 	"test/utils"
 
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/stretchr/testify/require"
 )
 
@@ -74,7 +73,8 @@ func Test_NotGenesis(t *testing.T) {
 
 func generateAuthTestData(t *testing.T, genesis bool, desc, fileName string) {
 
-	user := utils.NewIdentity(t, userPK)
+	curve := utils.Selected()
+	user := utils.NewIdentity(t, curve, userPK)
 
 	isGenesis := "1"
 
@@ -90,7 +90,7 @@ func generateAuthTestData(t *testing.T, genesis bool, desc, fileName string) {
 
 	//if genesis == false {
 	// extract pubKey
-	authClaim2, _ := utils.NewAuthClaim(t, userPK2)
+	authClaim2 := utils.NewAuthClaim(t, curve, userPK2)
 
 	user.AddClaim(t, authClaim2)
 
@@ -105,7 +105,7 @@ func generateAuthTestData(t *testing.T, genesis bool, desc, fileName string) {
 
 		authNonRevMTProof, nodeAuxNonRev = user.ClaimRevMTP(t, user.AuthClaim)
 
-		claim1 := utils.DefaultUserClaim(t, user.ID, nil)
+		claim1 := utils.DefaultUserClaim(t, curve, user.ID, nil)
 
 		user.AddClaim(t, claim1)
 	}
@@ -115,7 +115,7 @@ func generateAuthTestData(t *testing.T, genesis bool, desc, fileName string) {
 	newRevRoot := user.Ret.Root().BigInt().String()
 	newRotRoot := user.Rot.Root().BigInt().String()
 
-	hashOldAndNewStates, err := poseidon.Hash(
+	hashOldAndNewStates, err := curve.Hash(
 		[]*big.Int{oldState, user.State(t)})
 	require.NoError(t, err)
 
@@ -135,8 +135,8 @@ func generateAuthTestData(t *testing.T, genesis bool, desc, fileName string) {
 		IsOldStateGenesis:       isGenesis,
 		NewUserState:            user.State(t).String(),
 		OldUserState:            oldState.String(),
-		SignatureR8X:            sig.R8.X.String(),
-		SignatureR8Y:            sig.R8.Y.String(),
+		SignatureR8X:            sig.R8X.String(),
+		SignatureR8Y:            sig.R8Y.String(),
 		SignatureS:              sig.S.String(),
 		UserID:                  user.ID.BigInt().String(),
 		NewAuthClaimMtp:         newAuthMTProof,

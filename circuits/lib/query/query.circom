@@ -40,7 +40,7 @@ template Query (maxValueArraySize) {
     signal eq <== IsEqual()([in, value[0]]);
 
     // LessThan
-    signal lt <== LessThan254()([in, value[0]]); // 767 constraints
+    signal lt <== LessThanField()([in, value[0]]); // 767 constraints
 
     // lte
     signal lte <== OR()(lt, eq); // lte === lt || eq
@@ -55,7 +55,7 @@ template Query (maxValueArraySize) {
     signal inComp <== InWithDynamicArraySize(maxValueArraySize)(in, value, valueArraySize);
 
     // between (value[0] <= in <= value[1])
-    signal gt2 <== GreaterThan254()([in, value[1]]);
+    signal gt2 <== GreaterThanField()([in, value[1]]);
     signal lte2 <== NOT()(gt2); // lte === !gt
     signal between <== AND()(gte, lte2);
 

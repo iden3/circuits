@@ -7,27 +7,28 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	core "github.com/iden3/go-iden3-core/v2"
-	"github.com/iden3/go-iden3-crypto/babyjub"
-	"github.com/iden3/go-iden3-crypto/poseidon"
 	"github.com/iden3/go-merkletree-sql/v2"
 	"github.com/iden3/go-merkletree-sql/v2/db/memory"
 )
 
 type IdentityTest struct {
+	Curve     Curve
 	ID        core.ID
 	Clt       *merkletree.MerkleTree
 	Ret       *merkletree.MerkleTree
 	Rot       *merkletree.MerkleTree
 	AuthClaim *core.Claim
-	PK        *babyjub.PrivateKey
+	// PrivKHex is the key that signs for the identity. A test that rotates the
+	// auth claim sets it to the new claim's key.
+	PrivKHex string
 }
 
-func (it *IdentityTest) Sign(challenge *big.Int) *babyjub.Signature {
-	return it.PK.SignPoseidon(challenge)
+func (it *IdentityTest) Sign(challenge *big.Int) Signature {
+	return it.Curve.Sign(it.PrivKHex, challenge)
 }
 
 func (it *IdentityTest) State(t testing.TB) *big.Int {
-	state, err := core.IdenState(it.Clt.Root().BigInt(), it.Ret.Root().BigInt(), it.Rot.Root().BigInt())
+	state, err := it.Curve.Core.IdenState(it.Clt.Root().BigInt(), it.Ret.Root().BigInt(), it.Rot.Root().BigInt())
 	if err != nil {
 		t.Fatalf("Error calculating state: %v", err)
 	}
@@ -39,23 +40,23 @@ func (it *IdentityTest) AuthMTPStrign(t testing.TB) []string {
 	return PrepareSiblingsStr(p.AllSiblings(), IdentityTreeLevels)
 }
 
-func (it *IdentityTest) SignClaim(t testing.TB, claim *core.Claim) *babyjub.Signature {
-	hashIndex, hashValue, err := claim.HiHv()
+func (it *IdentityTest) SignClaim(t testing.TB, claim *core.Claim) Signature {
+	hashIndex, hashValue, err := it.Curve.Core.HiHv(claim)
 	if err != nil {
 		t.Fatalf("can't get hash index/value from claim %v", err)
 	}
 
-	commonHash, err := poseidon.Hash([]*big.Int{hashIndex, hashValue})
+	commonHash, err := it.Curve.Hash([]*big.Int{hashIndex, hashValue})
 	if err != nil {
 		t.Fatalf("can't hash index and value")
 	}
 
-	return it.PK.SignPoseidon(commonHash)
+	return it.Sign(commonHash)
 }
 
 func (it *IdentityTest) ClaimMTPRaw(t testing.TB, claim *core.Claim) (*merkletree.Proof, *big.Int) {
 	// add auth claim to claimsMT
-	hi, _, err := claim.HiHv()
+	hi, _, err := it.Curve.Core.HiHv(claim)
 	if err != nil {
 		t.Fatalf("can't get claim hash index %v", err)
 	}
@@ -69,7 +70,7 @@ func (it *IdentityTest) ClaimMTPRaw(t testing.TB, claim *core.Claim) (*merkletre
 
 func (it *IdentityTest) ClaimMTP(t testing.TB, claim *core.Claim) (sibling []string, nodeAux NodeAuxValue) {
 	// add auth claim to claimsMT
-	hi, _, err := claim.HiHv()
+	hi, _, err := it.Curve.Core.HiHv(claim)
 	if err != nil {
 		t.Fatalf("can't get claim index hash %v", err)
 	}
@@ -107,7 +108,7 @@ func (it *IdentityTest) ClaimRevMTP(t testing.TB, claim *core.Claim) (sibling []
 }
 
 func (it *IdentityTest) IDHash(t testing.TB) *big.Int {
-	idHash, err := poseidon.Hash([]*big.Int{it.ID.BigInt()})
+	idHash, err := it.Curve.Hash([]*big.Int{it.ID.BigInt()})
 	if err != nil {
 		t.Fatalf("can't hash id %v", err)
 	}
@@ -116,7 +117,7 @@ func (it *IdentityTest) IDHash(t testing.TB) *big.Int {
 
 func (it *IdentityTest) AddClaim(t *testing.T, claim *core.Claim) {
 	// add auth claim to claimsMT
-	hi, hv, err := claim.HiHv()
+	hi, hv, err := it.Curve.Core.HiHv(claim)
 	if err != nil {
 		t.Fatalf("Error calculating hi and hv: %v", err)
 	}
@@ -127,33 +128,33 @@ func (it *IdentityTest) AddClaim(t *testing.T, claim *core.Claim) {
 	}
 }
 
-func NewIdentity(t testing.TB, privKHex string) *IdentityTest {
+func NewIdentity(t testing.TB, curve Curve, privKHex string) *IdentityTest {
 
-	it := IdentityTest{}
+	it := IdentityTest{Curve: curve}
 	var err error
 
 	// init claims tree
 
-	it.Clt, err = merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
+	it.Clt, err = curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
 	if err != nil {
 		t.Fatalf("Error creating Claims merkle tree: %v", err)
 	}
-	it.Ret, err = merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
+	it.Ret, err = curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
 	if err != nil {
 		t.Fatalf("Error creating Revocation merkle tree: %v", err)
 	}
-	it.Rot, err = merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
+	it.Rot, err = curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
 	if err != nil {
 		t.Fatalf("Error creating Roots merkle tree: %v", err)
 	}
 
-	authClaim, key := NewAuthClaim(t, privKHex)
+	authClaim := NewAuthClaim(t, curve, privKHex)
 
 	it.AuthClaim = authClaim
-	it.PK = key
+	it.PrivKHex = privKHex
 
 	// add auth claim to claimsMT
-	hi, hv, err := authClaim.HiHv()
+	hi, hv, err := curve.Core.HiHv(authClaim)
 
 	err = it.Clt.Add(context.Background(), hi, hv)
 	if err != nil {
@@ -162,7 +163,7 @@ func NewIdentity(t testing.TB, privKHex string) *IdentityTest {
 
 	state := it.State(t)
 
-	identifier, err := IDFromState(state)
+	identifier, err := IDFromState(curve, state)
 	if err != nil {
 		t.Fatalf("Error generating id from state: %v", err)
 	}
@@ -172,22 +173,22 @@ func NewIdentity(t testing.TB, privKHex string) *IdentityTest {
 	return &it
 }
 
-func NewEthereumBasedIdentity(t testing.TB, ethAddr string) *IdentityTest {
+func NewEthereumBasedIdentity(t testing.TB, curve Curve, ethAddr string) *IdentityTest {
 
-	it := IdentityTest{}
+	it := IdentityTest{Curve: curve}
 	var err error
 
 	// init claims tree
 
-	it.Clt, err = merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
+	it.Clt, err = curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
 	if err != nil {
 		t.Fatalf("Error creating Claims merkle tree: %v", err)
 	}
-	it.Ret, err = merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
+	it.Ret, err = curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
 	if err != nil {
 		t.Fatalf("Error creating Revocation merkle tree: %v", err)
 	}
-	it.Rot, err = merkletree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
+	it.Rot, err = curve.Tree.NewMerkleTree(context.Background(), memory.NewMemoryStorage(), IdentityTreeLevels)
 	if err != nil {
 		t.Fatalf("Error creating Roots merkle tree: %v", err)
 	}

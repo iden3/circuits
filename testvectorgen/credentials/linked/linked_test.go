@@ -19,6 +19,11 @@ import (
 
 const (
 	userPK = "28156abe7fe2fd433dc9df969286b96666489bac508612d0e16593e944c4f69e"
+
+	// claimLevels is fixed here rather than taken from the depth profile:
+	// every LinkedMultiQuery parameterization the repo ships declares 32, so a
+	// shallower profile would make these vectors fit no circuit.
+	claimLevels = 32
 )
 
 type Inputs struct {
@@ -85,6 +90,8 @@ type Query struct {
 }
 
 func generate(t *testing.T, desc string, fileName string, queries []Query) {
+	curve := utils.Selected()
+
 	var err error
 
 	isJSONLD := true
@@ -92,7 +99,7 @@ func generate(t *testing.T, desc string, fileName string, queries []Query) {
 
 	linkNonce := "1"
 
-	user := utils.NewIdentity(t, userPK)
+	user := utils.NewIdentity(t, curve, userPK)
 	subjectID := user.ID
 
 	var claim *core.Claim
@@ -117,7 +124,7 @@ func generate(t *testing.T, desc string, fileName string, queries []Query) {
 		claimPathValue = valueKey.String()
 
 		var claimJSONLDProofAux utils.NodeAuxValue
-		claimPathMtp, claimJSONLDProofAux = utils.PrepareProof(jsonP, utils.ClaimLevels)
+		claimPathMtp, claimJSONLDProofAux = utils.PrepareProof(jsonP, claimLevels)
 		claimPathMtpNoAux = claimJSONLDProofAux.NoAux
 		claimPathMtpAuxHi = claimJSONLDProofAux.Key
 		claimPathMtpAuxHv = claimJSONLDProofAux.Value
@@ -133,8 +140,8 @@ func generate(t *testing.T, desc string, fileName string, queries []Query) {
 		if isZeroSubjClaim {
 			subjValue = big.NewInt(0)
 		}
-		claim = utils.DefaultUserClaim(t, subjectID, subjValue)
-		claimPathMtp = utils.PrepareStrArray([]string{}, 32)
+		claim = utils.DefaultUserClaim(t, curve, subjectID, subjValue)
+		claimPathMtp = utils.PrepareStrArray([]string{}, claimLevels)
 		claimPathMtpNoAux = "0"
 		claimPathMtpAuxHi = "0"
 		claimPathMtpAuxHv = "0"
@@ -169,7 +176,7 @@ func generate(t *testing.T, desc string, fileName string, queries []Query) {
 
 	for i := 0; i < 10; i++ {
 		if i >= 0 {
-			s.ClaimPathMtp[i] = utils.PrepareSiblingsStr([]*merkletree.Hash{}, 32)
+			s.ClaimPathMtp[i] = utils.PrepareSiblingsStr([]*merkletree.Hash{}, claimLevels)
 
 			s.ClaimPathMtpNoAux[i] = "0"
 			s.ClaimPathMtpAuxHi[i] = &merkletree.HashZero
@@ -300,7 +307,7 @@ func CalculateQueryHash(
 	if err != nil {
 		return nil, err
 	}
-	firstPart, err := poseidon.Hash([]*big.Int{
+	firstPart, err := utils.Hash([]*big.Int{
 		schemaHash,
 		big.NewInt(int64(slotIndex)),
 		big.NewInt(int64(operator)),
@@ -311,7 +318,7 @@ func CalculateQueryHash(
 	if err != nil {
 		return nil, err
 	}
-	return poseidon.Hash([]*big.Int{
+	return utils.Hash([]*big.Int{
 		firstPart,
 		valArrSize,
 		big.NewInt(0),
@@ -349,12 +356,12 @@ func CalculateLinkIDBigInt(linkNonce string, claim *core.Claim) (*big.Int, error
 		return nil, err
 	}
 
-	claimHash, err := poseidon.Hash([]*big.Int{hi, hv})
+	claimHash, err := utils.Hash([]*big.Int{hi, hv})
 	if err != nil {
 		return nil, err
 	}
 
-	linkID, err := poseidon.Hash([]*big.Int{claimHash, nonceInt})
+	linkID, err := utils.Hash([]*big.Int{claimHash, nonceInt})
 	if err != nil {
 		return nil, err
 	}

@@ -6,11 +6,10 @@ include "../../node_modules/circomlib/circuits/comparators.circom";
 include "../../node_modules/circomlib/circuits/poseidon.circom";
 include "../../node_modules/circomlib/circuits/bitify.circom";
 include "../../node_modules/circomlib/circuits/smt/smtverifier.circom";
-include "../../node_modules/circomlib/circuits/smt/smtprocessor.circom";
 include "utils/safeOne.circom";
 include "idOwnership.circom";
 
-template StateTransitionV3(IdOwnershipLevels) {
+template StateTransitionV4(IdOwnershipLevels) {
     signal input userID;
     signal input oldUserState;
     signal input newUserState;

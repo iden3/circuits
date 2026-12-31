@@ -10,7 +10,7 @@ template LessThanWithLog() {
     log(in[0]);
     log(in[1]);
 
-    component lt = LessThan254();
+    component lt = LessThanField();
     lt.in[0] <== in[0];
     lt.in[1] <== in[1];
     out <== lt.out;
