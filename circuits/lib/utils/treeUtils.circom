@@ -47,7 +47,7 @@ template checkClaimNotRevoked(treeLevels) {
         siblings <== claimNonRevMTP,
         oldKey <== auxHi,
         oldValue <== auxHv,
-        isOld0 <== ForceBinary()(noAux),
+        isOld0 <== AddBinaryTag()(noAux),
         key <== claimRevNonce,
         value <== 0,
         fnc <== ForceBinary()(1) // Non-inclusion

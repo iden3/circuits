@@ -43,8 +43,10 @@ template InWithDynamicArraySize(maxValueArraySize){
         signal {binary} isEq[maxValueArraySize+1];
         signal {binary} lt[maxValueArraySize];
         isEq[0] <== ForceBinary()(0);
+
+        signal {maxbit} size <== AddMaxbitTag(9)(valueArraySize);
         for (var i=0; i<maxValueArraySize; i++) {
-            lt[i] <== LessThan(9)(ForceMaxbitArray(9, 2)([i, valueArraySize]));
+            lt[i] <== LessThan(9)(ForceMaxbitArray(9, 2)([i, size])); // i < 256, size is range-checked above
             eq[i] = IsEqual();
             eq[i].in[0] <== in;
             eq[i].in[1] <== value[i];

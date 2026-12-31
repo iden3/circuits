@@ -163,7 +163,7 @@ template checkAuthV4(IdOwnershipLevels, onChainLevels) {
         siblings <== gistMtp,
         oldKey <== gistMtpAuxHi,
         oldValue <== gistMtpAuxHv,
-        isOld0 <== ForceBinary()(gistMtpNoAux),
+        isOld0 <== AddBinaryTag()(gistMtpNoAux),
         key <== genesisIDHash,
         value <== state
     );

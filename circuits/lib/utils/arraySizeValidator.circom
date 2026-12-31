@@ -36,7 +36,7 @@ template ArraySizeValidator (maxValueArraySize) {
     signal sizeEqZero <== IsEqual()([valueArraySize, 0]);
     signal sizeEqOne <== IsEqual()([valueArraySize, 1]);
     signal sizeEqTwo <== IsEqual()([valueArraySize, 2]);
-    signal sizeLessOrEqMax <== LessThan(8)(ForceMaxbitArray(8, 2)([valueArraySize, maxValueArraySize + 1]));
+    signal sizeLessOrEqMax <== LessThan(8)(ForceMaxbitArray(8, 2)([AddMaxbitTag(8)(valueArraySize), maxValueArraySize + 1]));
 
     signal sizeNotEqZero <== NOT()(sizeEqZero);
     signal moreThanZeroLessOrEqMax <== AND()(sizeNotEqZero, sizeLessOrEqMax);

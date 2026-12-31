@@ -47,7 +47,7 @@ template ProcessQueryWithModifiers(claimLevels, maxValueArraySize){
         siblings <== claimPathMtp,
         oldKey <== claimPathMtpAuxHi,
         oldValue <== claimPathMtpAuxHv,
-        isOld0 <== ForceBinary()(claimPathMtpNoAux),
+        isOld0 <== AddBinaryTag()(claimPathMtpNoAux),
         key <== claimPathKey,
         value <== claimPathValue
     ); // 9585 constraints
